@@ -38,6 +38,11 @@ async function check(browser, device, width, height) {
   await page.context().route("**/*", async route => {
     const request = route.request();
     if (["GET", "HEAD"].includes(request.method())) return route.continue();
+    // keep synthetic page views out of cloudflare web analytics.
+    const url = new URL(request.url());
+    if (request.method() === "POST" && url.origin === origin && /^\/cdn-cgi\/rum\/?$/.test(url.pathname)) {
+      return route.fulfill({ status: 204 });
+    }
     const api = new URL(page.url()).origin + "/api/cities";
     if (request.method() !== "POST" || request.url() !== api || !request.headers()["content-type"]?.startsWith("application/json")) {
       problems.push("blocked unexpected " + request.method() + " " + request.url());

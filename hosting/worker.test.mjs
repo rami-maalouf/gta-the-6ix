@@ -27,6 +27,24 @@ function visit(path, cookie = "") {
 
 const entry = async response => JSON.parse((await response.text()).match(/id="account-state">([^<]+)</)[1]);
 
+test("count play links on both homepages without counting account redirects or mode choices", async () => {
+  const hub = (await import("./ocs/worker.js")).default;
+  const keys = [];
+  const state = { ...env, PLAYERS: { prepare: () => ({ bind: (...args) => ({ run: () => keys.push(args) }) }) } };
+  const pending = [];
+  const ctx = { waitUntil(promise) { pending.push(promise); } };
+  const headers = { "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document", Referer: origin + "/" };
+  for (const [site, paths] of [[hub, ["/", "/beirut", "/toronto", "/account", "/unknown"]],
+    [worker, ["/", "/play/?start=union", "/play/?online=1", "/account/?next=%2Fplay%2F", "/controller/"]]]) {
+    for (const path of paths) await site.fetch(new Request(origin + path, { headers }), state, ctx);
+  }
+  await Promise.all(pending);
+  expect(keys).toEqual([
+    ["hub", "XX", "other"], ["hub_select", "beirut", "XX"], ["hub_select", "toronto", "XX"],
+    ["toronto", "XX", "other"], ["toronto_select", "toronto", "XX"],
+  ]);
+});
+
 test("account screens stay private and use only first-party scripts", async () => {
   for (const path of ["/play/", "/account/", "/controller/"]) {
     const response = await visit(path);

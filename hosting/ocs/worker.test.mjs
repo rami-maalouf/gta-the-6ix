@@ -59,14 +59,19 @@ test("the hub serves its own files, keeps conditional requests and drops private
   } } };
   const headers = { "If-None-Match": "previous", Cookie: "session=secret", Authorization: "secret" };
   for (const path of [
-    "/", "/styles.css", "/app.js", "/globe.js", "/media/three-license.txt", "/cities.js", "/favicon.svg", "/robots.txt",
+    "/", "/index.html", "/styles.css", "/app.js", "/globe.js", "/media/three-license.txt", "/cities.js", "/favicon.svg", "/robots.txt",
     "/media/toronto.webp", "/media/trailer.vtt", "/fonts/title.woff2", "/fonts/OFL.txt", "/fonts/archivo-license.txt",
   ]) {
     const response = await visit(path + "?tracking=example", { headers }, env);
     expect(await response.text()).toBe(path === "/" ? "/index.html" : path);
     expect(response.headers.get("Cache-Control")).toBe("public, no-cache");
     const policy = response.headers.get("Content-Security-Policy");
-    expect(policy).toContain("script-src 'self';");
+    if (path === "/" || path === "/index.html") {
+      expect(policy).toContain("script-src 'self' https://static.cloudflareinsights.com;");
+    } else {
+      expect(policy).toContain("script-src 'self';");
+      expect(policy).not.toContain("cloudflareinsights.com");
+    }
     expect(policy).toContain("media-src 'self' https://playthe6ix.com;");
     expect(policy).toContain("connect-src 'self';");
     expect(policy).not.toContain("unsafe-inline");
@@ -123,7 +128,9 @@ test("missing or unavailable assets cannot leak upstream errors", async () => {
     expect(response.status).toBe(status === 404 ? 404 : 503);
     expect(await response.text()).toBe("");
   }
-  expect((await visit("/")).status).toBe(503);
+  const error = await visit("/");
+  expect(error.status).toBe(503);
+  expect(error.headers.get("Content-Security-Policy")).toContain("script-src 'self';");
 });
 
 function submit(env, input = {}, headers = {}) {

@@ -86,6 +86,10 @@ bun run wrangler dev --local --ip 127.0.0.1 --persist-to "$PWD/.wrangler/world-s
 
 Run `bun check-worlds.mjs` from `hosting/` while the simulated mailbox is idle. The check signs in once with a simulated email, drives and flies in each regional city, opens Toronto, verifies the shared profile and signs out.
 
+## Analytics
+
+See [traffic and city choices](../README.md#traffic-and-city-choices) to compare the hub and Toronto homepage, inspect Play selections by city and check launches by country. Both Workers use the same private D1 database. Apply [migration 0007](../migrations/0007_city_analytics.sql) before deploying either Worker. The hub’s browser checks intercept the Cloudflare beacon to avoid sending synthetic measurements.
+
 ## Deploy
 
 Maintainers run these commands from `hosting/` to publish the site. The final step requires the [security gate](../security-ci.md) on the current main commit and restages the hub. Apply all [game migrations](../migrations/), including 0005 and 0006, to the shared PLAYERS database and deploy the [game Worker](../README.md#build-and-deploy) first. Stage the hub with the default six-city links. The legacy `--waitlist` option is only for the older Toronto-only Worker. Deploy with `--env domains` to keep both hub hostnames attached. The www hostname redirects to the apex.

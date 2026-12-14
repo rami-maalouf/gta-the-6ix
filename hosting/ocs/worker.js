@@ -1,4 +1,5 @@
 import { cityWaitlist } from "../city-waitlist.js";
+import { navigation } from "../analytics.js";
 import { acceptProfile, gameLink, gameOrigin, hubPlayer } from "../hub-profile.js";
 
 const repository = "https://github.com/rami-maalouf/open-city-streets";
@@ -9,16 +10,18 @@ const links = new Map([
 const files = new Set(["/index.html", "/styles.css", "/app.js", "/globe.js", "/media/three-license.txt", "/cities.js", "/favicon.svg", "/robots.txt"]);
 const media = /^\/media\/(?:[\w-]+\/)*[\w-]+\.(?:avif|jpe?g|png|svg|webp|mp4|webm|vtt)$/;
 const fonts = /^\/fonts\/(?:[\w-]+\/)*(?:[\w-]+\.woff2|(?:[\w-]+-license|OFL)\.txt)$/;
-const headers = {
+const assetHeaders = scriptSources => ({
   "Content-Security-Policy": [
-    "default-src 'none'", "script-src 'self'", "style-src 'self'", "font-src 'self'",
+    "default-src 'none'", "script-src " + scriptSources, "style-src 'self'", "font-src 'self'",
     "img-src 'self'", "media-src 'self' https://playthe6ix.com", "connect-src 'self'",
     "form-action 'self'", "frame-ancestors 'none'", "base-uri 'none'",
   ].join("; "),
   "Referrer-Policy": "same-origin",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
-};
+});
+const headers = assetHeaders("'self'");
+const pageHeaders = assetHeaders("'self' https://static.cloudflareinsights.com");
 const privateHeaders = { ...headers, "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" };
 const deny = status => new Response(null, { status, headers: privateHeaders });
 
@@ -36,14 +39,15 @@ async function serveAsset(request, env, url) {
   const asset = await env.ASSETS.fetch(url, { method: request.method, headers: conditional });
   if (!asset.ok && asset.status !== 304) return deny(asset.status >= 500 ? 503 : 404);
   const response = new Response(request.method === "HEAD" ? null : asset.body, asset);
-  for (const [key, value] of Object.entries(headers)) response.headers.set(key, value);
+  const policy = path === "/index.html" ? pageHeaders : headers;
+  for (const [key, value] of Object.entries(policy)) response.headers.set(key, value);
   const cache = path === url.pathname ? "public, no-cache" : "public, max-age=31536000, immutable";
   response.headers.set("Cache-Control", /\.(?:mp4|webm)$/.test(path) ? cache + ", no-transform" : cache);
   return response;
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const read = request.method === "GET" || request.method === "HEAD";
     const www = url.hostname === "www.opencitystreets.com";
@@ -64,8 +68,13 @@ export default {
       const path = url.pathname.replace(/\/$/, "");
       if (links.has(path)) return Response.redirect(links.get(path), 302);
       const next = gameLink(path);
-      if (next) return Response.redirect(gameOrigin(url, env) + "/account/?next=" + encodeURIComponent(next), 302);
-      return await serveAsset(request, env, url);
+      if (next) {
+        if (path !== "/account") navigation(request, env, ctx, "hub", path.slice(1));
+        return Response.redirect(gameOrigin(url, env) + "/account/?next=" + encodeURIComponent(next), 302);
+      }
+      const response = await serveAsset(request, env, url);
+      if (url.pathname === "/index.html" && (response.ok || response.status === 304)) navigation(request, env, ctx, "hub");
+      return response;
     } catch {
       return deny(503);
     }

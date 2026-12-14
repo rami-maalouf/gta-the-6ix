@@ -11,6 +11,7 @@ import { providers } from "./auth-config.js";
 import { hubOrigin, linkProfile } from "./hub-profile.js";
 import { regions, worldPages } from "./worlds.js";
 import { recordPlay } from "./world-activity.js";
+import { launch, navigation } from "./analytics.js";
 import { place } from "../deck/location.js";
 import { driverReward } from "../deck/driver-rewards.js";
 import { flightFeed } from "../scene/air-feed.mjs";
@@ -141,7 +142,11 @@ export default {
       if (path === "/enter") return Response.redirect(url.origin + "/#home", 302);
       if (path === "/") url.pathname = "/index.html";
       if (path === "/privacy") url.pathname = "/privacy.html";
-      if (publicAssets.has(url.pathname)) return assets(request, env, url, true);
+      if (publicAssets.has(url.pathname)) {
+        const response = await assets(request, env, url, true);
+        if (url.pathname === "/index.html" && response.ok) navigation(request, env, ctx, "toronto");
+        return response;
+      }
     }
     if (path === "/api/cities") {
       try {
@@ -184,7 +189,8 @@ export default {
         const driver = await currentPlayer(request, env).catch(() => null);
         if (!driver) return deny(401);
         try {
-          await recordPlay(env, driver, slug);
+          const result = await recordPlay(env, driver, slug);
+          if (result.meta.changes === 1) launch(request, env, ctx, slug);
           return new Response(null, { status: 204, headers: privateHeaders });
         } catch {
           return deny(503);
@@ -211,6 +217,7 @@ export default {
       const start = url.searchParams.get("start");
       const next = account ? destination(url.searchParams.get("next"))
         : destination(path === "/play/" && start ? "/play/?start=" + start : path);
+      if (path === "/play/" && !url.searchParams.has("online")) navigation(request, env, ctx, "toronto", "toronto");
       const driver = await player();
       if (!driver) return entry(env, next, null);
       if (account && next === "/controller/") return Response.redirect(url.origin + next, 302);

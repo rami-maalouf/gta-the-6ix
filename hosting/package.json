@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "keys": "bun keys.mjs",
+    "city-report": "bun city-report.mjs",
     "world-report": "wrangler d1 execute PLAYERS --remote --command \"$(cat world-report.sql)\"",
     "stage": "bun stage.mjs",
     "dev": "bun keys.mjs && wrangler d1 migrations apply PLAYERS --local && bun stage.mjs && wrangler dev --local --ip 127.0.0.1 --port 9180 --infer-origin-from-routes=false --var LOGIN_MAIL:cloudflare",

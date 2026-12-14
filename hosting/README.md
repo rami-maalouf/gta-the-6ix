@@ -49,6 +49,28 @@ LEFT JOIN world_plays w ON w.player_id = p.id
 WHERE d.number = 42 ORDER BY w.last_played_at DESC;
 ```
 
+## Traffic and city choices
+
+Use [Cloudflare Web Analytics](https://dash.cloudflare.com/?to=/:account/web-analytics) for browser visits, page views, referrals and performance on each domain. For a new deployment, [enable automatic setup](https://developers.cloudflare.com/web-analytics/get-started/) for each zone. The hub permits Cloudflare’s script on public HTML only. Authentication forms use `no-transform` and a separate script policy.
+
+Run the private reports from `hosting/` with D1 read access. The [city report](city-report.mjs) reads the same database for both sites. It defaults to the current UTC hour and the previous 23 hours. For example, at 15:30 UTC, seven buckets cover 09:00 through 15:30 UTC. The report prints both boundaries. Add `--local` to use the game Worker’s default local D1 database.
+
+```sh
+bun run city-report 7
+bun run world-report
+```
+
+| Count | What qualifies |
+| --- | --- |
+| Homepage loads | Successful top-level browser navigations to either homepage, including refreshes. The report groups loads by country and referral source. A missing referrer appears as `direct`. |
+| `hub_select` | A navigation from the Open City Streets homepage to a city’s Play link. |
+| `toronto_select` | A navigation from the Play the 6ix homepage to Play now or a Toronto starting point. |
+| `launch` | The signed-in game rendered a city and the server accepted its readiness signal, with duplicate signals within ten seconds counted once. |
+
+Selections require a same-site homepage referrer. A direct game link, hidden referrer or returning player can produce a launch without a recorded selection. Compare the counts as separate activities. Use `world-report` for distinct players per city and verified signups since city tracking began. Players can visit multiple cities.
+
+The [hourly counters](migrations/0007_city_analytics.sql) start when the Workers are deployed. They use the country Cloudflare reports for each request (`XX` if unknown). They store no driver ID, IP, raw URL or cookie. The [collection code](analytics.js) skips prefetches, known verified bots and requests carrying DNT or Global Privacy Control. Navigation counts depend on browser fetch metadata. These totals can differ from browser beacons or account records. A counter write failure never blocks play.
+
 ## City waitlist
 
 The [hub](https://opencitystreets.com/#request) and [Toronto homepage](https://playthe6ix.com/#request) use the same [form logic](../launch/public/cities.js) and [request handler](city-waitlist.js). Each submission requires explicit consent to launch updates for that city. No sign-in is required. The form sends no email and does not verify addresses or create accounts. Existing waitlist requests remain separate from registrations and plays.
