@@ -322,6 +322,41 @@ fn handbrake_turn_slides_and_recovers_without_auto_reverse() {
 }
 
 #[test]
+fn traffic_blocks_exits_until_a_door_is_clear() {
+    let mut game = game();
+    let car = pose(&game);
+    let (sin, cos) = car[2].sin_cos();
+    let vehicle = |side: f32, front: f32| {
+        let x = car[0] + cos * side + sin * front;
+        let z = car[1] + sin * side - cos * front;
+        format!("{x},{z},{},2.18", car[2])
+    };
+    let mut options = Options {
+        nearby: [
+            vehicle(-2.6, 0.),
+            vehicle(2.6, 0.),
+            vehicle(0., -4.8),
+            vehicle(0., 4.8),
+        ]
+        .join(";"),
+        ..Options::default()
+    };
+    game.bind(&options.values(), None).unwrap();
+    interact(&mut game);
+    assert_eq!(pose(&game), car);
+
+    options.nearby = vehicle(-2.6, 0.);
+    game.bind(&options.values(), None).unwrap();
+    interact(&mut game);
+    let outside = pose(&game);
+    assert_eq!(outside[6], 1.);
+    let side = (outside[0] - car[0]) * cos + (outside[1] - car[1]) * sin;
+    assert!((side - 1.85).abs() < 0.01, "{outside:?}");
+    interact(&mut game);
+    assert_eq!(pose(&game), car);
+}
+
+#[test]
 fn walk_turn_and_reenter_only_near_the_parked_car() {
     let mut game = game();
     let car = pose(&game);

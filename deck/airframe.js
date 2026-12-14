@@ -584,15 +584,17 @@ export function makeAirframe(scene) {
     body.geometry.setDrawRange(0, inside ? 4 * 56 * 6 : Infinity);
     plane.rotation.set(pitch, -heading, -bank, "YXZ");
     offset.set(0, spec.center, 0).applyQuaternion(plane.quaternion);
+    // The impact solver already accounts for gear compression in altitude.
+    if (state === 5) extension = target;
+    else extension += Math.max(-dt * 0.44, Math.min(dt * 0.52, target - extension));
     plane.position.set(x, y + spec.center, z).sub(offset);
-    extension += Math.max(-dt * 0.44, Math.min(dt * 0.52, target - extension));
     gear.visible = extension > 0.08;
     if (active.flex) {
       const lift = clamp((speed - 32) / 45) * (0.45 + 0.45 * clamp(y / 12) + 0.1 * Math.abs(bank));
       for (const influence of active.flex) influence[0] = lift;
     }
     for (const { leg, axles, r, x, bodyGear } of legs) {
-      for (const axle of axles) axle.rotation.x = (axle.rotation.x - (dt * speed) / r / (1 + y * 0.5)) % tau;
+      for (const axle of axles) axle.rotation.x = (axle.rotation.x - (dt * speed) / r / (1 + Math.max(0, y) * 0.5)) % tau;
       if (jet && x && !bodyGear) leg.rotation.z = -Math.sign(x) * (1 - extension) * 1.57;
       else leg.rotation.x = (x && !bodyGear ? -1 : 1) * (1 - extension) * 1.57;
     }

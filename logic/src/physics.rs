@@ -79,6 +79,8 @@ pub(super) struct Driver {
     pub visit: places::Visit,
     motor: powertrain::Powertrain,
     knocked_down: Vec<u8>,
+    // Nearby street vehicles from the renderer: centre, heading, half length.
+    pub(crate) nearby: Vec<(Vec2, f32, f32)>,
     parked: Vec<Parked>,
     velocity: Vec2,
     yaw_rate: f32,
@@ -110,6 +112,7 @@ impl Default for Driver {
             visit: places::Visit::default(),
             motor: powertrain::Powertrain::default(),
             knocked_down: vec![0; PROPS.len()],
+            nearby: Vec::new(),
             parked: PARKING
                 .iter()
                 .map(|&[x, z, angle]| Parked {
@@ -239,6 +242,9 @@ impl Driver {
             && self.shift == 0.
             && (!brake || self.walking)
             && !self.parked.iter().any(Parked::moving)
+            && (!self.walking
+                || !self.visit.room.is_empty()
+                || self.traffic_at(self.position).is_none())
         {
             return false;
         }
@@ -461,9 +467,20 @@ impl Driver {
         self.velocity -= side * correction * dt;
     }
 
+    // A free landing spot can still be on the far side of a post. Probe
+    // the route in both directions, excluding only our own vehicle. Eight
+    // steps keep the samples less than a walker's diameter apart at 3.5 m.
+    fn clear_car_access(&self, offset: Vec2) -> bool {
+        (1..=8).rev().all(|i| {
+            let point = self.car + offset * (i as f32 / 8.);
+            self.environment_contact(point, WALK_RADIUS, None).is_none()
+        })
+    }
+
     fn change_mode(&mut self) -> bool {
         if self.walking {
-            if self.position.distance_squared(self.car) > 3.5 * 3.5 {
+            let offset = self.position - self.car;
+            if offset.length_squared() > 3.5 * 3.5 || !self.clear_car_access(offset) {
                 return false;
             }
             self.position = self.car;
@@ -475,13 +492,13 @@ impl Driver {
             let facing = self.forward();
             let door = right(facing) * 1.85;
             let end = facing * 3.;
-            let Some(offset) = [-door, door, -end, end].into_iter().find(|&offset| {
-                self.local_contact(self.car + offset, WALK_RADIUS, None)
-                    .is_none()
-            }) else {
+            let Some(offset) = [-door, door, -end, end]
+                .into_iter()
+                .find(|&offset| self.clear_car_access(offset))
+            else {
                 return false;
             };
-            self.position += offset;
+            self.position = self.car + offset;
         }
         self.walking = !self.walking;
         self.stop();
@@ -557,6 +574,16 @@ impl Driver {
             if Some(id) == ignore || p.distance_squared(car.position) > 12. {
                 continue;
             }
+            if radius == WALK_RADIUS {
+                walker_car(
+                    &mut hit,
+                    p - car.position,
+                    car.heading,
+                    CAR_LENGTH * 0.5,
+                    CAR_RADIUS,
+                );
+                continue;
+            }
             let spine = forward(car.heading) * AXLE;
             for offset in [-spine, Vec2::ZERO, spine] {
                 let mut body = None;
@@ -575,15 +602,43 @@ impl Driver {
         hit
     }
 
-    fn local_contact(&self, p: Vec2, radius: f32, ignore: Option<usize>) -> Option<Contact> {
+    fn traffic_at(&self, p: Vec2) -> Option<Contact> {
+        let mut hit = None;
+        for &(position, heading, half_length) in &self.nearby {
+            walker_car(&mut hit, p - position, heading, half_length, 0.94);
+        }
+        hit
+    }
+
+    fn environment_contact(&self, p: Vec2, radius: f32, ignore: Option<usize>) -> Option<Contact> {
         if !self.visit.room.is_empty() {
             return self.room_contact(p, radius);
         }
         let mut hit = self.street_contact(p, radius, ignore);
+        // Exit candidates use the pedestrian radius before walking is enabled.
+        if radius == WALK_RADIUS {
+            if let Some(c) = self.traffic_at(p) {
+                deepest(&mut hit, c);
+            }
+        }
+        hit
+    }
+
+    fn local_contact(&self, p: Vec2, radius: f32, ignore: Option<usize>) -> Option<Contact> {
+        let mut hit = self.environment_contact(p, radius, ignore);
         if self.walking {
-            let spine = forward(self.car_heading) * AXLE;
-            for offset in [-spine, Vec2::ZERO, spine] {
-                circle(&mut hit, p - (self.car + offset), radius + CAR_RADIUS);
+            if radius == WALK_RADIUS {
+                walker_car(
+                    &mut hit,
+                    p - self.car,
+                    self.car_heading,
+                    CAR_LENGTH * 0.5,
+                    CAR_RADIUS,
+                );
+            } else {
+                for point in body_points(self.car, self.car_heading) {
+                    circle(&mut hit, p - point, radius + CAR_RADIUS);
+                }
             }
         }
         hit
@@ -815,6 +870,41 @@ fn circle(hit: &mut Option<Contact>, delta: Vec2, radius: f32) {
     }
 }
 
+// Test the pedestrian disc against the full oriented vehicle body. Three
+// axle discs leave gaps along the doors and at the corners of the bumpers.
+fn walker_car(hit: &mut Option<Contact>, delta: Vec2, heading: f32, length: f32, width: f32) {
+    if delta.length_squared() > 9. {
+        return;
+    }
+    let along = forward(heading);
+    let side = right(along);
+    let x = delta.dot(side);
+    let z = delta.dot(along);
+    let dx = width - x.abs();
+    let dz = length - z.abs();
+    if dx < 0. || dz < 0. {
+        let nearest = side * x.clamp(-width, width) + along * z.clamp(-length, length);
+        circle(hit, delta - nearest, WALK_RADIUS);
+        return;
+    }
+    // Moving traffic may already overlap a stationary walker. Use the nearest
+    // face even at the exact centre where a radial normal is undefined.
+    let (axis, offset, depth) = if dx < dz {
+        (side, x, dx)
+    } else {
+        (along, z, dz)
+    };
+    deepest(
+        hit,
+        Contact {
+            normal: if offset < 0. { -axis } else { axis },
+            depth: depth + WALK_RADIUS,
+            prop: None,
+            parked: None,
+        },
+    );
+}
+
 fn footprint(hit: &mut Option<Contact>, p: Vec2, radius: f32, polygon: &[[f32; 2]]) {
     let mut a = Vec2::from_array(polygon[polygon.len() - 1]);
     let mut closest = p - a;
@@ -984,6 +1074,22 @@ mod tests {
     }
 
     #[test]
+    fn garage_pillar_blocks_reentry_even_within_reach() {
+        let mut d = Driver::default();
+        assert!(d.enter("garage,1"));
+        // The garage's east row of pillars is 8 m from the centreline.
+        let pillar = d.car + Vec2::new(8., -10.2);
+        d.car = pillar + Vec2::X * 1.6;
+        d.position = pillar - Vec2::X * 1.6;
+        d.walking = true;
+        assert!(d.local_contact(d.position, WALK_RADIUS, None).is_none());
+        assert!(!d.change_mode());
+        assert!(d.walking);
+        d.position = d.car - Vec2::Y * 3.;
+        assert!(d.change_mode());
+    }
+
+    #[test]
     fn pedestrian_cannot_walk_through_the_parked_car() {
         let mut driver = Driver::default();
         assert!(driver.change_mode());
@@ -996,6 +1102,67 @@ mod tests {
         assert!(gap >= CAR_RADIUS + WALK_RADIUS && gap < 1.35);
         assert!(driver.change_mode());
         assert_eq!(driver.position, START);
+    }
+
+    #[test]
+    fn walking_stops_at_rotated_traffic_and_resumes_when_clear() {
+        let mut d = Driver {
+            walking: true,
+            car: START - forward(HEADING) * 6.,
+            ..Driver::default()
+        };
+        let direction = d.forward();
+        d.nearby.push((
+            START + direction * 2.,
+            HEADING + std::f32::consts::FRAC_PI_2,
+            2.18,
+        ));
+        for _ in 0..90 {
+            d.step(Vec2::Y, false, false, 1. / 60.);
+        }
+        assert!(((d.position - START).dot(direction) - 0.71).abs() < 0.01);
+        assert_eq!(d.impact, 0.);
+        d.nearby.clear();
+        for _ in 0..30 {
+            d.step(Vec2::Y, false, false, 1. / 60.);
+        }
+        assert!((d.position - START).dot(direction) > 1.5);
+    }
+
+    #[test]
+    fn idle_walker_is_pushed_clear_of_incoming_traffic() {
+        let mut d = Driver {
+            walking: true,
+            car: START - forward(HEADING) * 6.,
+            nearby: vec![(START - forward(HEADING) * 2.4, HEADING, 2.18)],
+            ..Driver::default()
+        };
+        assert!(d.step(Vec2::ZERO, false, false, 1. / 60.));
+        assert!(d.traffic_at(d.position).is_none());
+        assert!((d.position - START).dot(d.forward()) > 0.12);
+    }
+
+    #[test]
+    fn pedestrian_disc_covers_bumper_corners_but_can_round_them() {
+        let mut hit = None;
+        let corner = Vec2::new(CAR_RADIUS, CAR_LENGTH * 0.5);
+        walker_car(
+            &mut hit,
+            corner + Vec2::splat(0.26),
+            0.,
+            CAR_LENGTH * 0.5,
+            CAR_RADIUS,
+        );
+        assert!(hit.is_none());
+        walker_car(
+            &mut hit,
+            corner + Vec2::splat(0.2),
+            0.,
+            CAR_LENGTH * 0.5,
+            CAR_RADIUS,
+        );
+        let c = hit.unwrap();
+        assert!(c.depth > 0.06 && c.normal.x > 0.7 && c.normal.y > 0.7);
     }
 
     #[test]

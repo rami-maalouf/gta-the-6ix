@@ -98,12 +98,26 @@ impl Driver {
         let [_, x, z, nx, nz, vx, vz] = values;
         let normal = Vec2::new(nx, nz);
         let other = Vec2::new(vx, vz);
-        if parts.next().is_some()
-            || self.position.distance_squared(Vec2::new(x, z)) > 7. * 7.
+        let holding = match parts.next() {
+            None => false,
+            Some("hold") if parts.next().is_none() => true,
+            _ => return false,
+        };
+        if self.position.distance_squared(Vec2::new(x, z)) > 7. * 7.
             || !(0.99..=1.01).contains(&normal.length_squared())
             || other.length_squared() > 32. * 32.
         {
             return false;
+        }
+        // While the bumpers are touching, remove only the speed driving us
+        // into the other body. Never pull the player along or repeat damage.
+        if holding {
+            let closing = self.velocity.dot(normal) - other.dot(normal).max(0.);
+            if closing <= 0. {
+                return false;
+            }
+            self.velocity -= normal * (closing / normal.length_squared());
+            return true;
         }
         let closing = (self.velocity - other).dot(normal);
         if closing <= 0.2 {
@@ -115,5 +129,30 @@ impl Driver {
         self.yaw_rate = (self.yaw_rate - arm * impulse * 0.08).clamp(-2., 2.);
         self.impact = self.impact.max((impulse / 12.).min(1.));
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn traffic_pressure_prevents_closing_without_damage_or_blocking_escape() {
+        let mut driver = Driver {
+            position: Vec2::ZERO,
+            velocity: Vec2::new(3., -7.),
+            ..Driver::default()
+        };
+        assert!(driver.traffic_contact("1,0,-4,0,-1,0,-2,hold"));
+        assert_eq!(driver.velocity, Vec2::new(3., -2.));
+        assert!(driver.traffic_contact("2,0,-4,0,-1,0,8,hold"));
+        assert_eq!(driver.velocity, Vec2::new(3., 0.));
+        assert_eq!(driver.impact, 0.);
+        driver.velocity.y = 2.;
+        assert!(!driver.traffic_contact("3,0,-4,0,-1,0,8,hold"));
+        assert_eq!(driver.velocity, Vec2::new(3., 2.));
+        assert!(!driver.traffic_contact("4,0,4,0,1,0,0,hold,invalid"));
+        assert!(driver.traffic_contact("5,0,4,0,1,0,0,hold"));
+        assert_eq!(driver.velocity, Vec2::new(3., 0.));
     }
 }

@@ -24,6 +24,7 @@ component TorontoDrive
   state controller = ""
   state vehicle = ""
   state traffic = ""
+  state nearby = ""
   state journey = ""
   state visit = ""
   resource hud = exactSurface("world") as shape Hud
@@ -35,6 +36,7 @@ component TorontoDrive
     visit = ""
     journey = ""
     traffic = ""
+    nearby = ""
     grid = ""
     holding = false
     again = not again
@@ -42,6 +44,7 @@ component TorontoDrive
     visit = ""
     journey = ""
     traffic = ""
+    nearby = ""
     grid = place
     holding = locked
     again = not again
@@ -55,6 +58,8 @@ component TorontoDrive
     vehicle = code
   action setTraffic(contact: string)
     traffic = contact
+  action setNearby(cars: string)
+    nearby = cars
   action travel(command: string)
     journey = command
   action setVisit(zone: string)
@@ -67,6 +72,7 @@ component TorontoDrive
         input testId="road-weather" value=weather input=setWeather display="none"
         input testId="vehicle-input" value=vehicle input=setVehicle display="none"
         input testId="traffic-input" value=traffic input=setTraffic display="none"
+        input testId="nearby-input" value=nearby input=setNearby display="none"
         input testId="journey-input" value=journey input=travel display="none"
         input testId="place-input" value=visit input=setVisit display="none"
         input testId="controller-input" value=controller input=setController display="none"
@@ -74,7 +80,7 @@ component TorontoDrive
         input testId="race-grid-held" value=grid input=startGrid(true) display="none"
         input testId="grid-hold" type="checkbox" checked=holding change=holdGrid display="none"
         input testId="game-pause" type="checkbox" checked=paused change=setPaused display="none"
-      canvas surface=world(restart=again, grid=grid, holding=holding, paused=paused, weather=weather, controller=controller, visit=visit, journey=journey, vehicle=vehicle, traffic=traffic) testId="world" width="100%" height="100%" position="relative"
+      canvas surface=world(restart=again, grid=grid, holding=holding, paused=paused, weather=weather, controller=controller, visit=visit, journey=journey, vehicle=vehicle, traffic=traffic, nearby=nearby) testId="world" width="100%" height="100%" position="relative"
         text hud.pose testId="city-pose" aria-hidden=true font-size=0
         text `${hud.damage}` testId="damage" aria-hidden=true font-size=0
         text hud.room testId="room" aria-hidden=true font-size=0

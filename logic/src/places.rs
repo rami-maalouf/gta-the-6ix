@@ -141,12 +141,6 @@ impl Driver {
             }
             _ => {}
         }
-        if self.walking {
-            let axle = forward(self.car_heading) * AXLE;
-            for offset in [-axle, Vec2::ZERO, axle] {
-                circle(&mut hit, p - self.car - offset, radius + CAR_RADIUS);
-            }
-        }
         hit
     }
 }

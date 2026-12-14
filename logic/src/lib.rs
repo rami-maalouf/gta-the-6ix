@@ -5,6 +5,7 @@ mod controller;
 mod district;
 mod flight;
 mod location;
+mod nearby;
 mod physics;
 mod route;
 use physics::Driver;
@@ -31,6 +32,8 @@ pub struct Options {
     pub vehicle: String,
     #[live]
     pub traffic: String,
+    #[live]
+    pub nearby: String,
 }
 
 fn publish_position(w: &mut World, ticks: u64) {
@@ -219,6 +222,14 @@ impl Game for TorontoDrive {
         let dt = w.dt();
         let changed = {
             let mut driver = w.resource_mut::<Driver>();
+            let interact = input.pressed("interact");
+            // Driving impacts use the traffic event. Read nearby bodies for
+            // walking and the exit tick, before choosing a door.
+            if (driver.walking || interact) && driver.highway == 0 && driver.visit.room.is_empty() {
+                driver.nearby = nearby::parse(&options.nearby);
+            } else {
+                driver.nearby.clear();
+            }
             let configured = driver.configure(&options.vehicle);
             let before = driver.impact;
             let contact = driver.traffic_contact(&options.traffic);
@@ -233,7 +244,7 @@ impl Game for TorontoDrive {
                 || driver.step(
                     controls.axes(input.stick("drive")),
                     controls.brake || input.held("brake"),
-                    input.pressed("interact"),
+                    interact,
                     dt,
                 );
             driver.register_damage(before);

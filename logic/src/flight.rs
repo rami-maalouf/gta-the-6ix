@@ -158,7 +158,13 @@ enum Phase {
     Crashed,
 }
 
-#[derive(Default, Resource)]
+#[path = "impact.rs"]
+mod impact;
+#[path = "lake.rs"]
+mod lake;
+use impact::Impact;
+
+#[derive(Clone, Default, Resource)]
 pub(super) struct Flight {
     active: bool,
     jet: bool,
@@ -177,6 +183,7 @@ pub(super) struct Flight {
     return_turn: f32,
     manual_gear: Option<bool>,
     rate_index: u8,
+    impact: Impact,
 }
 
 #[derive(Default, Resource)]
@@ -353,10 +360,12 @@ pub(super) fn tick(w: &mut World, input: &Input, controls: &Controls) -> bool {
         *flight = Flight::spawn(flight.jet, departure);
     } else if input.pressed("approach") {
         *flight = Flight::final_approach(flight.jet, arrival);
-    } else {
-        if flight.phase == Phase::Crashed {
+    } else if flight.phase == Phase::Crashed {
+        if flight.impact.settled {
             return true;
         }
+        flight.skid(dt);
+    } else {
         let drive = controls.axes(input.stick("yoke"));
         if let Some(power) = controls.throttle {
             flight.throttle = power;
@@ -386,6 +395,9 @@ pub(super) fn tick(w: &mut World, input: &Input, controls: &Controls) -> bool {
                 break;
             }
             flight.step(drive, pitch, brake, dt);
+            if flight.phase == Phase::Crashed {
+                break;
+            }
             if flight.guided_until_height > 0. && flight.altitude <= flight.guided_until_height {
                 flight.guided_until_height = 0.;
                 flight.rate_index = 0;
@@ -396,7 +408,7 @@ pub(super) fn tick(w: &mut World, input: &Input, controls: &Controls) -> bool {
                 break;
             }
         }
-        if flight.altitude < 15. {
+        if flight.phase != Phase::Crashed && flight.altitude < 15. {
             flight.manual_gear = None;
         }
     }
@@ -407,11 +419,7 @@ pub(super) fn tick(w: &mut World, input: &Input, controls: &Controls) -> bool {
 
 impl Flight {
     fn profile(&self) -> &'static Profile {
-        if self.jet {
-            &A220
-        } else {
-            &DASH
-        }
+        if self.jet { &A220 } else { &DASH }
     }
 
     fn spawn(jet: bool, runway: u8) -> Self {
@@ -486,7 +494,7 @@ impl Flight {
         if !self.active {
             return String::new();
         }
-        format!(
+        let mut pose = format!(
             "{:.3},{:.3},{:.3},{:.5},{:.5},{:.5},{:.3},{:.4},{:.3},{},{},{},{},{:.3},{},{}",
             self.position.x,
             self.altitude,
@@ -504,7 +512,21 @@ impl Flight {
             self.gear(),
             self.rate(),
             self.max_rate(brake),
-        )
+        );
+        if self.phase == Phase::Crashed {
+            use std::fmt::Write;
+            let delta = self.impact.stop - self.position;
+            write!(
+                pose,
+                ",{:.3},{:.3},{},{:.3}",
+                delta.x,
+                delta.y,
+                u8::from(self.impact.water),
+                self.impact.incident
+            )
+            .unwrap();
+        }
+        pose
     }
 
     fn gear(&self) -> f32 {
@@ -516,14 +538,6 @@ impl Flight {
 
     fn forward(&self) -> Vec2 {
         Vec2::new(math::sin(self.heading), -math::cos(self.heading))
-    }
-
-    fn crash(&mut self) {
-        self.phase = Phase::Crashed;
-        self.speed = 0.;
-        self.vertical = 0.;
-        self.throttle = 0.;
-        self.return_turn = 0.;
     }
 
     fn step(&mut self, drive: Vec2, elevator: f32, brake: bool, dt: f32) {
@@ -566,7 +580,7 @@ impl Flight {
             && (0.0..=240.).contains(&delta.dot(runway.direction))
             && (0.0..=92.).contains(&runway.direction.perp_dot(delta));
         if !runway.contains(self.position) && !on_apron {
-            self.crash();
+            self.crash(0.);
         } else if self.speed >= model.rotate && self.throttle > 0.55 {
             self.phase = Phase::Airborne;
             self.departure = true;
@@ -671,10 +685,16 @@ impl Flight {
             .sqrt();
         self.position += self.forward() * (horizontal * dt);
         self.altitude = (self.altitude + self.vertical * dt).clamp(0., CEILING);
-        if self.hits_building() {
-            self.crash();
-        } else if self.altitude <= 0. {
-            self.touch_down(stalled);
+        if let Some(surface) = self.impact_surface() {
+            self.crash(surface);
+        } else if self.altitude < 25. && self.vertical <= 0. {
+            if let Some(gear) = self.ground_contact() {
+                if gear && self.pitch >= -0.04 {
+                    self.touch_down(stalled);
+                } else {
+                    self.crash(0.);
+                }
+            }
         }
     }
 
@@ -694,6 +714,7 @@ impl Flight {
                     && alignment.abs() > 0.97
                 {
                     self.phase = Phase::Landed;
+                    self.altitude = 0.;
                     self.runway = i as u8;
                     self.heading = math::atan2(strip.direction.x, -strip.direction.y)
                         + if alignment < 0. {
@@ -708,10 +729,10 @@ impl Flight {
                 }
             }
         }
-        self.crash();
+        self.crash(0.);
     }
 
-    fn hits_building(&self) -> bool {
+    fn impact_surface(&self) -> Option<f32> {
         let model = self.profile();
         let [half_span, wing_root, rise, half_length, center] = if self.jet && location::REGIONAL {
             let airport = RUNWAYS[self.runway as usize][5] as usize;
@@ -724,10 +745,10 @@ impl Flight {
         let drop = math::sin(self.bank);
         let hits = |p: Vec2, height: f32| {
             let floor = airspace::roof(p.x, p.y).max(airports::roof(p.x, p.y));
-            (floor > 0. && height <= floor) || height < 0.
+            (floor > 0. && height <= floor).then_some(floor)
         };
-        if hits(self.position, self.altitude) {
-            return true;
+        if let Some(floor) = hits(self.position, self.altitude) {
+            return Some(floor);
         }
         for i in 1..=7 {
             let fraction = i as f32 / 7.;
@@ -735,17 +756,19 @@ impl Flight {
                 let span = sign * half_span * fraction;
                 let wing = self.position + span * across;
                 let height = self.altitude + wing_root + rise * fraction - span * drop;
-                if hits(wing, height) {
-                    return true;
+                if let Some(floor) = hits(wing, height) {
+                    return Some(floor);
                 }
                 let along = sign * half_length * fraction;
                 let body = self.position + along * nose;
-                if hits(body, self.altitude + center + along * math::sin(self.pitch)) {
-                    return true;
+                if let Some(floor) =
+                    hits(body, self.altitude + center + along * math::sin(self.pitch))
+                {
+                    return Some(floor);
                 }
             }
         }
-        false
+        None
     }
 }
 
@@ -764,7 +787,7 @@ mod tests {
             let mut flight = Flight::final_approach(false, base(false));
             flight.position = Vec2::new(x, z);
             flight.altitude = 4.;
-            assert!(flight.hits_building());
+            assert!(flight.impact_surface().is_some());
             return;
         }
         for (x, z, height) in [(-209., -357., 300.), (1147., 610., 20.)] {
@@ -773,6 +796,21 @@ mod tests {
             flight.altitude = height;
             flight.step(Vec2::ZERO, 0., false, 1. / 60.);
             assert!(flight.phase == Phase::Crashed, "{}", flight.pose(false));
+            let point = flight.position;
+            assert_eq!(flight.speed, 0.);
+            assert!(flight.altitude <= height);
+            for _ in 0..720 {
+                flight.skid(1. / 60.);
+                assert_eq!(flight.position, point);
+                assert!(
+                    flight.altitude + if flight.jet { 3.27 } else { 2.04 } >= flight.impact.floor
+                );
+                if flight.impact.settled {
+                    break;
+                }
+            }
+            assert!(flight.impact.settled);
+            assert_eq!(flight.vertical, 0.);
         }
     }
 

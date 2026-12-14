@@ -42,6 +42,11 @@ export function selectVehicle(model) {
 export function trafficImpact(contact) {
   input("traffic-input", contact);
 }
+
+export function nearbyTraffic(cars) {
+  input("nearby-input", cars);
+}
+
 let request = 0;
 export function journey(...args) {
   input("journey-input", [++request, ...args].join(","));

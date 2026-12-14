@@ -3,6 +3,8 @@ import * as T from "./three.js";
 import { makeAirframe } from "./airframe.js";
 import { cockpit } from "./airliner-cockpit.js";
 import { mobile } from "./mobile.js";
+import { crashEffects } from "./crash-effects.js";
+import { crashCamera } from "./crash-projection.js";
 export { createTrafficAircraft } from "./airframe.js";
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -10,6 +12,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export function createAircraft(scene, camera) {
   const airframe = makeAirframe(scene);
+  let effects;
   let panel = mobile ? null : cockpit(airframe.plane);
   const seat = new T.Vector3(),
     look = new T.Object3D();
@@ -27,6 +30,7 @@ export function createAircraft(scene, camera) {
     viewYaw = 0,
     viewPitch = 0;
   function reset() {
+    effects?.reset();
     mode = freeFrom = "chase";
     glance = false;
     pan = undefined;
@@ -61,6 +65,11 @@ export function createAircraft(scene, camera) {
   function update(pose, elapsed) {
     const { x, y, z, heading, bank, pitch, speed, state } = pose;
     const dt = clamp(elapsed, 0, 0.08);
+    let animating = false;
+    if (state === 5) {
+      effects ??= crashEffects(scene);
+      animating = effects.update(pose, dt);
+    } else if (effects?.elapsed) effects.reset();
     const stopped = state === 0 || (state === 4 && speed === 0);
     if (terminal && !stopped && mode === "tower") setMode("chase");
     terminal = stopped;
@@ -95,6 +104,7 @@ export function createAircraft(scene, camera) {
       camera.fov = 71 + portrait * 19;
     } else {
       const cinema = mode === "cinematic" && !glance;
+      const impact = state === 5 && mode === "chase" && !glance && crashCamera(pose, effects.elapsed);
       if (!glance && mode !== "free") {
         if (mode === "tower") {
           const dx = (place.regional ? place.tower[0] : pearson ? -4500 : -209) - x;
@@ -109,6 +119,9 @@ export function createAircraft(scene, camera) {
           orbit = wrap(orbit + dt * 0.19);
           yaw = 0.86 + orbit;
           elevation = 0.16 + 0.16 * Math.sin(orbit * 2);
+        } else if (impact) {
+          yaw = impact.yaw;
+          elevation = impact.elevation;
         } else {
           yaw = -0.33 * (1 - clamp(speed / 24, 0, 1)) * (1 - clamp(y / 10, 0, 1));
           elevation = 0.386 + 0.039 * clamp(y / 120, 0, 1) - pitch * 0.53;
@@ -133,6 +146,8 @@ export function createAircraft(scene, camera) {
       }
       pan = bearing - damp(wrap(bearing - pan), 0, ease, dt);
       roll = damp(roll, targetRoll, 5, dt);
+      // Cut above foreground roofs on impact, then ease down alongside the skid.
+      if (impact && effects.elapsed <= dt) tilt = targetElev;
       tilt = damp(tilt, targetElev, ease, dt);
       camera.fov = damp(camera.fov, fov, 6, dt);
       const halfHeight = Math.tan((camera.fov * Math.PI) / 360);
@@ -145,14 +160,23 @@ export function createAircraft(scene, camera) {
       const arm = Math.cos(tilt) * reach;
       const rise = Math.max(1.08 - center, reach * Math.sin(tilt));
       camera.position.set(x - Math.sin(pan) * arm, center + rise, z + Math.cos(pan) * arm);
+      if (impact) {
+        // A long skid at high speed must not push the tail out of frame.
+        const lead = Math.hypot(impact.leadX, impact.leadZ);
+        const margin = Math.max(0, reach * halfHeight - spec.length / 2);
+        const scale = lead > margin ? margin / lead : 1;
+        camera.position.x += impact.leadX * scale;
+        camera.position.z += impact.leadZ * scale;
+      }
       // preserve nearby pavement on the runway, then use the available depth
       // precision for distant roads as the external camera climbs.
       camera.near = clamp(Math.min(y, camera.position.y) * 0.06, 0.55, 12);
-      const offset = mode === "chase" && !glance ? 0.132 - 0.145 * portrait : mode === "tower" ? 0.14 : 0.08;
+      const offset = impact ? -.09 :
+        mode === "chase" && !glance ? 0.132 - 0.145 * portrait : mode === "tower" ? 0.14 : 0.08;
       camera.rotation.set(-Math.atan2(rise, arm) + Math.atan(offset * halfHeight), -pan, roll, "YXZ");
     }
     camera.updateProjectionMatrix();
-    return state !== 5 || mode === "cinematic" || mode === "free";
+    return state !== 5 || animating || mode === "cinematic" || mode === "free";
   }
   function hide() {
     airframe.hide();
