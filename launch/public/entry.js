@@ -53,8 +53,11 @@ function remember(name) {
 }
 
 function suggestedName() {
-  if (location.pathname !== "/account/" && location.pathname !== "/account") return "";
-  const incoming = new URLSearchParams(location.hash.slice(1)).get("claim");
+  // the account callback returns to /play/ after linking the hub. resume
+  // this tab's draft there, but accept new suggestions only on the account page.
+  const account = location.pathname === "/account/" || location.pathname === "/account";
+  if (!account && location.pathname !== "/play/") return "";
+  const incoming = account ? new URLSearchParams(location.hash.slice(1)).get("claim") : null;
   if (incoming !== null) {
     const name = cleanName(incoming);
     const draft = validName(name) ? name : "";
