@@ -10,6 +10,7 @@
   "observability": { "enabled": false },
   "vars": { "ACCOUNT_ORIGIN": "https://playthe6ix.com", "LOGIN_MAIL": "cloudflare" },
   "ratelimits": [
+    { "name": "MULTIPLAYER_REQUESTS", "namespace_id": "60104", "simple": { "limit": 20, "period": 60 } },
     { "name": "CITY_REQUESTS", "namespace_id": "60103", "simple": { "limit": 8, "period": 60 } },
     { "name": "NAME_LOOKUPS", "namespace_id": "60101", "simple": { "limit": 60, "period": 60 } },
     { "name": "NAME_CLAIMS", "namespace_id": "60102", "simple": { "limit": 8, "period": 60 } }

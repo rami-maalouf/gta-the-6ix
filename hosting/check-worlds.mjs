@@ -77,7 +77,6 @@ try {
       assert.equal((await locked.request.get(game + path + "app.wasm")).status(), 403);
       assert.equal((await locked.request.get(game + path + "index.html")).status(), 404);
     } finally { await locked.close(); }
-    const started = local && page.waitForResponse(r => r.url() === game + "/api/world-ready", { timeout: 120000 });
     await page.goto(hub + "/" + city, { waitUntil: "domcontentloaded" });
     if (!number) {
       await expectSignIn(page, path);
@@ -87,8 +86,28 @@ try {
       if (!local) continue;
       await signInLocally(page, { next: path });
     }
-    assert.equal((await started).status(), 204);
+    const notify = page.locator("#notify");
+    const undo = page.locator("#undo");
+    await notify.waitFor();
     assert.equal(page.url(), game + path);
+    assert.equal(await page.locator("#city-name").textContent(), region.name);
+    assert.equal(await page.locator("#join").isVisible(), false);
+    assert.equal(await undo.isVisible(), false);
+    assert.equal(await page.locator("#drive").getAttribute("href"), path + "?online=0");
+    await snapshot(city + "-ready");
+    // leave new york opted in across visits to other cities. the remaining
+    // cities must each start unchecked, and solo play must never require an opt-in.
+    if (city === "new-york") {
+      await notify.click();
+      await undo.waitFor();
+      await page.reload();
+      await undo.waitFor();
+      await snapshot(city + "-subscribed");
+    }
+    const started = page.waitForResponse(r => r.url() === game + "/api/world-ready", { timeout: 120000 });
+    await page.locator("#drive").click();
+    assert.equal((await started).status(), 204);
+    assert.equal(page.url(), game + path + "?online=0");
     const driver = await profile();
     assert.deepEqual(Object.keys(driver).sort(), ["name", "number", "username"]);
     number ??= driver.number;
@@ -106,9 +125,19 @@ try {
     assert.deepEqual(failures, []);
     console.log(city, "rendered, drove, flew, shared account verified");
   }
+  if (local) {
+    await page.goto(hub + "/new-york");
+    await page.locator("#undo").click();
+    await page.getByRole("button", { name: "Notify me about multiplayer" }).waitFor();
+    await page.reload();
+    await page.locator("#notify").waitFor();
+    assert.equal(await page.locator("#undo").isVisible(), false);
+    console.log("city-specific multiplayer signup, persistence and withdrawal passed");
+  }
   await page.goto(hub + "/toronto", { waitUntil: "domcontentloaded" });
   if (local) {
     await expectChoices(page);
+    assert.equal(await page.locator("#notify").isVisible(), false);
     assert.equal((await profile()).number, number);
     const toronto = page.waitForResponse(r => r.url() === game + "/api/world-ready", { timeout: 120000 });
     await page.locator("#drive").click();

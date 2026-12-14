@@ -9,6 +9,7 @@ import { accountOrigin, authenticate, currentPlayer, joinDrive, publicPlayer, us
 import { cityWaitlist } from "./city-waitlist.js";
 import { providers } from "./auth-config.js";
 import { multiplayerAvailable } from "./drive-budget.js";
+import { isSubscribed, multiplayerNotifications } from "./multiplayer-notifications.js";
 import { hubOrigin, linkProfile } from "./hub-profile.js";
 import { regions, worldPages } from "./worlds.js";
 import { recordPlay } from "./world-activity.js";
@@ -46,9 +47,15 @@ function destination(path) {
 
 async function entry(env, next, player) {
   const state = { ...providers(env), next, player: player && publicPlayer(player) };
-  const region = regions[worldPages.get(next)];
-  if (region) state.city = region.name;
-  if (player) {
+  const city = worldPages.get(next);
+  const region = regions[city];
+  if (region) {
+    state.city = region.name;
+    if (player) {
+      // a notification outage must not block the solo game.
+      state.subscribed = await isSubscribed(env.PLAYERS, player.id, city).catch(() => null);
+    }
+  } else if (player) {
     state.soloOnly = !(await multiplayerAvailable(env));
     state.spawns = place.spawns.map(spot => ({ ...spot, path: startPath(spot.id) }));
     // keep a shared walk, metro ride or flight selected until the driver changes it.
@@ -158,6 +165,7 @@ export default {
       }
     }
     if (!env.SESSION_KEY || env.SESSION_KEY.length < 32) return deny(503);
+    if (path === "/api/multiplayer-notifications") return multiplayerNotifications(request, env);
     if (path === "/api/username/check" || path === "/api/username/claim") {
       try {
         return await usernameRequest(request, env, ctx);
@@ -236,8 +244,8 @@ export default {
         return Response.redirect(url.origin + (next === "/cities/" ? "/account/" : next), 302);
       }
       if (worldPages.has(path)) {
-        if (url.searchParams.has("online")) return Response.redirect(url.origin + path, 302);
-        return grantAssets(request, env, url, auth, driver.number);
+        if (url.searchParams.get("online") === "0") return grantAssets(request, env, url, auth, driver.number);
+        return entry(env, next, driver);
       }
       const mode = url.searchParams.get("online");
       if (account || (path === "/play/" && mode !== "0" && mode !== "1")) return entry(env, next, driver);

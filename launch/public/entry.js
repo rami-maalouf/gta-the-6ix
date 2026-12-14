@@ -251,6 +251,62 @@ function startingPoints({ next, spawns }) {
   el("start-close").onclick = () => picker.close();
 }
 
+function regionalLaunch({ city, next, player, subscribed }) {
+  document.title = city + " | Open City Streets";
+  el("identity").hidden = true;
+  el("destination").hidden = false;
+  el("city-name").textContent = city;
+  el("city-driver").textContent = player.username || player.name;
+  el("drive").href = next + "?online=0";
+  el("drive").querySelector("small").textContent = "Drive or fly around " + city;
+  el("join").hidden = true;
+  el("multiplayer-alert").hidden = false;
+
+  const button = el("notify");
+  const label = el("notify-label");
+  const detail = el("notify-detail");
+  const error = el("auth-error");
+  detail.after(error);
+  function render() {
+    button.classList.toggle("subscribed", subscribed);
+    el("undo").hidden = !subscribed;
+    label.textContent = subscribed ? "You’re on the list" : "Notify me about multiplayer";
+    detail.textContent = subscribed
+      ? "We’ll email you when multiplayer opens in " + city + "."
+      : "Get one email when multiplayer opens in " + city + ".";
+  }
+  if (typeof subscribed !== "boolean") {
+    label.textContent = "Retry notification status";
+    detail.textContent = "We couldn’t check your request. You can still play solo.";
+    button.onclick = () => location.reload();
+    return;
+  }
+  render();
+  button.onclick = async () => {
+    const wanted = !subscribed;
+    button.disabled = true;
+    error.textContent = "";
+    label.textContent = wanted ? "Saving…" : "Removing…";
+    el("undo").hidden = true;
+    try {
+      const response = await fetch("/api/multiplayer-notifications", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ city: document.querySelector("[data-world]").dataset.world, subscribed: wanted }),
+        redirect: "error", keepalive: true, signal: AbortSignal.timeout(10000),
+      });
+      if (response.status === 401) return location.reload();
+      if (response.status === 429) error.textContent = "Please wait a minute before trying again.";
+      else if (response.ok && (await response.json()).subscribed === wanted) subscribed = wanted;
+      else error.textContent = "Couldn’t save your choice. Please try again.";
+    } catch {
+      error.textContent = "Couldn’t confirm your choice. Check your connection and try again.";
+    } finally {
+      render();
+      button.disabled = false;
+    }
+  };
+}
+
 function account(state) {
   const next = state.next;
   const callbackURL = "/account/?next=" + encodeURIComponent(next);
@@ -284,14 +340,27 @@ function account(state) {
     }
   }
 
+  if (state.city || next === "/cities/") {
+    document.title = (state.city || "Sign in") + " | Open City Streets";
+    document.querySelector(".back").href = "https://opencitystreets.com/#next";
+    document.querySelector(".back span").textContent = "All cities";
+    document.querySelector(".entry").setAttribute("aria-label", "Open City Streets");
+    document.querySelector("h1 img").hidden = true;
+    el("city-brand").hidden = false;
+    el("heading").textContent = state.city ? "Play " + state.city + " solo" : "Sign in to your account";
+    el("world-detail").hidden = false;
+  }
   if (state.player) {
-    document.title = "Choose how to play | The 6ix";
     el("member").hidden = false;
-    driverIdentity(state.player, draft, callbackURL, state.edition, state.memberSince);
-    startingPoints(state);
-    if (state.soloOnly) {
-      el("join").hidden = true;
-      el("drive").querySelector("small").textContent = "Multiplayer is temporarily unavailable";
+    if (state.city) regionalLaunch(state);
+    else {
+      document.title = "Choose how to play | The 6ix";
+      driverIdentity(state.player, draft, callbackURL, state.edition, state.memberSince);
+      startingPoints(state);
+      if (state.soloOnly) {
+        el("join").hidden = true;
+        el("drive").querySelector("small").textContent = "Multiplayer is temporarily unavailable";
+      }
     }
     el("signout").onclick = async () => {
       if (await request("sign-out", {}, "Couldn’t sign out. Try again.")) {
@@ -301,21 +370,11 @@ function account(state) {
     };
     return;
   }
-
-  if (state.city || next === "/cities/") {
-    document.title = (state.city || "Sign in") + " | Open City Streets";
-    document.querySelector(".back").href = "https://opencitystreets.com/";
-    document.querySelector(".back span").textContent = "All cities";
-    document.querySelector(".entry").setAttribute("aria-label", "Open City Streets");
-    document.querySelector("h1 img").hidden = true;
-    el("city-brand").hidden = false;
-    el("heading").textContent = state.city ? "Play " + state.city + " solo" : "Sign in to your account";
-    el("world-detail").hidden = false;
-  } else if (next === "/controller/") {
+  if (next === "/controller/") {
     document.title = "Phone controller | The 6ix";
     el("heading").textContent = "Connect your phone";
     el("manual").hidden = false;
-  } else if (draft) {
+  } else if (draft && !state.city && next !== "/cities/") {
     el("heading").textContent = "Claim your username";
     el("candidate").textContent = "@" + draft;
     el("draft").hidden = false;

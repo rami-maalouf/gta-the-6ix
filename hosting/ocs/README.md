@@ -59,7 +59,7 @@ The browser checks cover scrolling to the cards, opening `/#next` directly, redu
 
 ## Test both sites together
 
-The hub runs on its own Worker. The routes `/toronto`, `/new-york`, `/san-francisco`, `/dubai`, `/beirut` and `/calgary` share a driver account with the game Worker. Toronto offers solo and multiplayer. The other five cities offer solo driving and flying. See [shared accounts and city activity](../README.md#shared-accounts-and-city-activity) for the profile handoff and private report.
+The hub runs on its own Worker. The routes `/toronto`, `/new-york`, `/san-francisco`, `/dubai`, `/beirut` and `/calgary` share a driver account with the game Worker. Toronto offers solo and multiplayer. The other five cities offer solo driving and flying, with an optional [multiplayer launch notification](../README.md#multiplayer-launch-notifications) before play. See [shared accounts and city activity](../README.md#shared-accounts-and-city-activity) for the profile handoff and private report.
 
 Both sites share the [city waitlist](../README.md#city-waitlist). The form at `/#request` saves one request per email and city, independently of driver accounts. Sending launch announcements is a separate step.
 
@@ -84,7 +84,7 @@ bun run wrangler dev --local --ip 127.0.0.1 --persist-to "$PWD/.wrangler/world-s
   --config ocs/wrangler.jsonc --env "" --var GAME_ORIGIN:http://127.0.0.1:9190
 ```
 
-Run `bun check-worlds.mjs` from `hosting/` while the simulated mailbox is idle. The check signs in once with a simulated email, drives and flies in each regional city, opens Toronto, verifies the shared profile and signs out.
+Run `bun check-worlds.mjs` from `hosting/` while the simulated mailbox is idle. The check signs in once with a simulated email, verifies city-specific notification signup and cancellation, drives and flies in each regional city, opens Toronto, verifies the shared profile and signs out.
 
 ## Analytics
 

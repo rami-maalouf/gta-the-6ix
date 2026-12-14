@@ -67,6 +67,10 @@
         <p class="privacy">New here? Signing in creates your account. <a href="/privacy">Privacy</a></p>
       </div>
       <div id="member" hidden>
+        <div id="destination" hidden>
+          <h2 id="city-name"></h2>
+          <p>Signed in as <strong id="city-driver"></strong></p>
+        </div>
         <div id="identity">
           <div class="founder"><span id="edition">Driver</span> <strong id="founder-number"></strong></div>
           <div id="profile">
@@ -112,6 +116,17 @@
             <span>Play online<small>Meet other drivers downtown</small></span>
           </a>
         </nav>
+        <div id="multiplayer-alert" hidden>
+          <button type="button" id="notify" aria-describedby="notify-detail">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5.5 9a6.5 6.5 0 0 1 13 0c0 5 2.5 6 2.5 7.5 0 .6-.4 1-1 1H4a1 1 0 0 1-1-1C3 15 5.5 14 5.5 9Zm4 11a2.9 2.9 0 0 0 5 0"/>
+              <path d="m4.5 12 5 5 10-10"/>
+            </svg>
+            <span id="notify-label">Notify me about multiplayer</span>
+            <span id="undo" hidden>Undo</span>
+          </button>
+          <p id="notify-detail" role="status"></p>
+        </div>
         <div class="privacy">
           <button type="button" id="signout" class="link">Sign out</button>
           <a href="https://opencitystreets.com/#next">All cities</a>

@@ -33,7 +33,7 @@ Map links use `/play/?start=` with one of `flight`, `yonge`, `union` or `drift`.
 
 ## Shared accounts and city activity
 
-[Open City Streets](ocs/README.md) sends each city link to the account service on playthe6ix.com. Toronto retains the mode chooser. The five [regional destinations](worlds.js) start a solo game at `/worlds/<slug>/`. Both Google and email verification return to an allowlisted destination. The hub receives a single-use code through a top-level form POST. The code expires after a minute. Redemption replaces it with a separate HttpOnly profile cookie. A request to `/api/player` checks the underlying session and returns only the public driver name, username and number. Deleting the session also removes linked profiles. The hub cookie cannot authorize game access.
+[Open City Streets](ocs/README.md) sends each city link to the account service on playthe6ix.com. Toronto retains the mode chooser. The five [regional destinations](worlds.js) offer a solo launch screen at `/worlds/<slug>/`. Choosing **Play solo** adds `?online=0` and opens the game. Both Google and email verification return to an allowlisted destination. The hub receives a single-use code through a top-level form POST. The code expires after a minute. Redemption replaces it with a separate HttpOnly profile cookie. A request to `/api/player` checks the underlying session and returns only the public driver name, username and number. Deleting the session also removes linked profiles. The hub cookie cannot authorize game access.
 
 Run `bun run world-report` from `hosting/` with production D1 access. The [read-only report](world-report.sql) returns one row per city. A verified registration counts only in the selected city. Earlier accounts and signups through the general Open City Streets account button have no attributed signup city. A player counts in each city they launch. The `signed_up_and_played_here` column counts people who both signed up and played in that city. Do not add the player counts to estimate global unique players.
 
@@ -48,6 +48,18 @@ JOIN user u ON u.id = p.auth_user_id
 LEFT JOIN world_plays w ON w.player_id = p.id
 WHERE d.number = 42 ORDER BY w.last_played_at DESC;
 ```
+
+## Multiplayer launch notifications
+
+The signed-in launch screen for each solo city offers **Notify me about multiplayer**. Choosing it requests one email when multiplayer opens in that city. **Undo** removes only that request. Launching a city never signs a player up. Toronto keeps its existing mode choices.
+
+Apply [migration 0008](migrations/0008_multiplayer_notifications.sql) before publishing. The game Worker verifies the player, accepts only the five regional city slugs, and stores one row per player and city in D1. The table references the account without copying its email address. To count current requests, run the following from `hosting/` with production D1 access.
+
+```sh
+bun run wrangler d1 execute PLAYERS --remote --command "SELECT city, COUNT(*) AS requests FROM multiplayer_notifications GROUP BY city ORDER BY requests DESC, city"
+```
+
+Email delivery is a separate step. At launch, use only current requests for the selected city and verified, active accounts. Keep account addresses private. The existing general city waitlist is independent of these requests.
 
 ## Traffic and city choices
 
