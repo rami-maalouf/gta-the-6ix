@@ -117,6 +117,18 @@ New peers enter within 240 m and leave beyond 270 m. In a crowd, the nearest 31 
 
 From the game root, run `bun hosting/check-crowd.mjs 100` to test real loopback WebSockets and local Durable Objects. The optional count accepts 2 to 500. Drivers cross four districts, converge at an intersection and disperse. The check validates the final visible peers, position updates and population, and reports latency and traffic. These local tests exclude public Internet latency, real device rendering and hosted capacity. District calls and active Durable Object duration contribute to the Cloudflare bill.
 
+### Multiplayer spending guardrails
+
+The game pauses Toronto multiplayer when it estimates 80 million Durable Object requests or 750 hours of active socket hosts in a billing period. Drivers sharing a host share that time. At [current prices](https://developers.cloudflare.com/durable-objects/platform/pricing/), the request threshold represents $11.85 after included usage. The time threshold leaves room for district activity before the first $12.50 duration charge. [Check the thresholds and renewal day](drive-budget.js) if pricing or the subscription changes.
+
+Each active host reports aggregate counts with its existing population update about every three seconds. The presence object persists a row per cycle in SQLite. The next cycle starts on the sixth at 00:00 UTC. The estimate starts with the deployment and excludes earlier traffic, other applications, phone controllers and district execution time. Check [Billing](https://dash.cloudflare.com/?to=/:account/billing) for actual usage and [account-wide spending limits](https://developers.cloudflare.com/billing/manage/spend-management/). The game has no billing credentials.
+
+At the game threshold, new online links open solo at the selected starting point. Connected players keep driving in place. If the presence service stops responding, two failed reports also send active drivers to solo. Once service returns and the budget allows it, players can choose online again. A Workers pause can still interrupt sign-in and asset downloads for every city.
+
+Run `bun test hosting/drive-budget.test.mjs hosting/drive-rooms.test.mjs` from the game root for cycle rollover and a simulated pause across hosts. Run `bun hosting/check-solo.mjs` and `bun hosting/check-solo.mjs --webkit` to check the in-game notice, reconnect behavior and sign-out using simulated sockets.
+
+### Sign-in configuration
+
 Run `bun run keys` for independent asset and account signing keys. Preserve both across deployments. Keep GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the ignored deployment secrets file next to the signing keys. Register `https://playthe6ix.com/api/auth/callback/google` as the OAuth redirect URI. The Worker exposes only the sign-in methods configured for the current environment.
 
 Production uses `LOGIN_MAIL=cloudflare` to send five-minute codes from `codes@login.playthe6ix.com`. This requires the sending domain to be enabled and Cloudflare's recipient mode to be `arbitrary`. If delivery becomes restricted, set `LOGIN_MAIL` to `disabled` in `wrangler.jsonc` and redeploy to keep Google sign-in available on its own. The local dev command simulates delivery in Wrangler's local mailbox. Never use remote email bindings in local tests.

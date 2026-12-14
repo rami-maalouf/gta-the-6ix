@@ -20,21 +20,46 @@ beforeAll(async () => {
   await mkdir(join(dir, "hosting"));
   await mkdir(join(dir, "deck"));
   for (const path of [
-    "hosting/drive-rooms.js", "hosting/district.js", "hosting/neighborhood.js", "deck/vehicle-options.js",
+    "hosting/drive-rooms.js", "hosting/drive-budget.js", "hosting/district.js", "hosting/neighborhood.js", "deck/vehicle-options.js",
   ]) {
     await copyFile(join(import.meta.dir, "..", path), join(dir, path));
   }
   // only this loopback fixture accepts identity headers directly and can advance deadlines.
   await Bun.write(join(dir, "fixture.mjs"), `
     import { DriveRooms as Relay } from "./hosting/drive-rooms.js";
-    export { DriveDistrict } from "./hosting/district.js";
+    import { DriveDistrict as District } from "./hosting/district.js";
+    export class DriveDistrict extends District {
+      resetUsage() { this.ctx.storage.sql.exec("DELETE FROM drive_usage"); }
+    }
     export class DriveRooms extends Relay {
+      async count() {
+        if (this.failedReports > 0) {
+          this.failedReports--;
+          throw Error("simulated reporting outage");
+        }
+        return super.count();
+      }
       async reserve(id) {
         if (this.hold) await new Promise(resolve => { this.resume = resolve; });
         return super.reserve(id);
       }
       async fetch(req) {
         const path = new URL(req.url).pathname;
+        if (path === "/lose-report") {
+          this.failedReports = 1;
+          this.nextCount = 0;
+          this.schedule(0);
+          return new Response(null, { status: 204 });
+        }
+        if (path === "/missed") return new Response(null, { status: this.misses ? 204 : 404 });
+        if (path === "/empty") return new Response(null, { status: this.clients.size ? 409 : 204 });
+        if (path === "/exhaust" || path === "/reset") {
+          const presence = this.env.DISTRICTS.getByName("toronto:presence");
+          if (path === "/exhaust") {
+            await presence.population("fixture", [], { requests: 80000000, hostMs: 0, messages: 0 });
+          } else await presence.resetUsage();
+          return new Response(null, { status: 204 });
+        }
         if (path === "/hold") {
           this.hold = true;
           return new Response(null, { status: 204 });
@@ -155,6 +180,38 @@ const at = (x, z = -500) => ({ ...pose, x, z, carX: x, carZ: z });
 const has = driver => packet => packet.players.some(p => p.id === driver.welcome.me);
 const missing = driver => packet => !has(driver)(packet);
 const from = driver => m => m.id === driver.welcome.me;
+
+test("one missed report keeps the drive live, a second switches to solo", async () => {
+  const driver = await shard()("West");
+  await driver.next("population");
+  expect(await driver.post("/lose-report")).toBe(204);
+  for (let i = 0; i < 40 && await driver.post("/missed") !== 204; i++) await Bun.sleep(20);
+  expect(await driver.post("/missed")).toBe(204);
+  driver.send("ping", { echo: 42 });
+  expect((await driver.next("pong")).echo).toBe(42);
+  expect(await driver.post("/lose-report")).toBe(204);
+  expect((await driver.next("closed")).code).toBe(4004);
+});
+
+test("exhaustion closes moving and parked drivers on separate hosts and rejects fresh joins", async () => {
+  const a = await shard()("Downtown");
+  const b = await shard()("Parked");
+  a.send("pose", { pose });
+  await a.next("population");
+  try {
+    expect(await a.post("/exhaust")).toBe(204);
+    await expect(shard()("Late")).rejects.toThrow("upgrade denied");
+    for (const driver of [a, b]) {
+      expect((await driver.next("closed")).code).toBe(4004);
+      // the client closes on the revocation packet, before the tcp close timeout.
+      driver.socket.close();
+      expect(await driver.post("/empty")).toBe(204);
+    }
+  } finally {
+    await a.post("/reset");
+  }
+  expect((await shard()("Fresh")).welcome.type).toBe("welcome");
+}, 12000);
 
 async function pendingJoin() {
   const open = shard();

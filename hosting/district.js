@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { Neighborhood, exitRadius } from "./neighborhood.js";
+import { DriveBudget } from "./drive-budget.js";
 import { finishes } from "../deck/vehicle-options.js";
 
 const size = 1600;
@@ -59,9 +60,16 @@ export class DriveDistrict extends DurableObject {
     return { rows, peers };
   }
 
+  // only the presence instance stores the citywide usage counters.
+  available(usage) {
+    this.budget ??= new DriveBudget(this.ctx.storage.sql);
+    return this.budget.available(Date.now(), usage);
+  }
+
   // the separate presence instance sees temporary ids and paint only.
   // a reservation covers the short gap before the first population report.
   reserve(id) {
+    if (!this.available()) return null;
     const now = Date.now();
     const counts = new Map(finishes.map(([, color]) => [color, 0]));
     for (const [other, entry] of this.arrivals) {
@@ -74,7 +82,8 @@ export class DriveDistrict extends DurableObject {
     return best;
   }
 
-  population(host, drivers) {
+  population(host, drivers, usage) {
+    if (!this.available(usage)) return null;
     const now = Date.now();
     for (const [id, player] of this.arrivals) {
       if (player.host === host || player.until <= now) this.arrivals.delete(id);

@@ -1,9 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
-import { finishes, isPaint, vehicles } from "../deck/vehicle-options.js";
+import { isPaint, vehicles } from "../deck/vehicle-options.js";
 import { coverage, home } from "./district.js";
+import { presence, withDeadline } from "./drive-budget.js";
 import { distanceSquared, exitRadius } from "./neighborhood.js";
 
-const colors = finishes.map(([, color]) => color);
 const models = new Set(vehicles.map(([id]) => id).filter(id => id !== "track"));
 const idleMs = 25_000;
 const refreshMs = 600_000;
@@ -55,6 +55,10 @@ export class DriveRooms extends DurableObject {
   districts = new Map();
   joining = new Map();
   nextCount = 0;
+  messages = 0;
+  requests = 0;
+  activeSince = null;
+  misses = 0;
 
   constructor(ctx, env) {
     super(ctx, env);
@@ -66,6 +70,7 @@ export class DriveRooms extends DurableObject {
   }
 
   attach(socket, driver) {
+    this.activeSince ??= Date.now();
     // derived subscriptions are rebuilt on wake. keep socket attachments small.
     const entry = { socket, driver, seen: new Map(), roster: "", synced: Date.now() };
     this.clients.set(socket, entry);
@@ -73,16 +78,9 @@ export class DriveRooms extends DurableObject {
     this.nextCount = 0;
   }
 
-  presence() {
-    return this.env.DISTRICTS.getByName("toronto:presence", { locationHint: "enam" });
-  }
-
   async reserve(id) {
-    try {
-      return await this.presence().reserve(id);
-    } catch {
-      return colors[parseInt(id[0], 16) % colors.length];
-    }
+    this.requests++;
+    return withDeadline(presence(this.env).reserve(id));
   }
 
   admit(account, now) {
@@ -140,17 +138,19 @@ export class DriveRooms extends DurableObject {
     }
     const id = old?.driver.id ?? crypto.randomUUID();
     const previous = old?.driver;
-    let color = previous?.color;
-    if (!old) {
-      // a later tab or sign-out invalidates this join during the remote call.
-      const pending = { name };
-      this.joining.set(account, pending);
-      color = await this.reserve(id);
-      if (this.joining.get(account) !== pending) return new Response(null, { status: 409 });
-      this.joining.delete(account);
-      name = pending.name;
-      if (this.clients.size >= socketLimit) return new Response(null, { status: 503 });
+    // check the budget even when a tab is renewing a live seat. a later tab
+    // or sign-out invalidates this join while the reservation is in flight.
+    this.requests++;
+    const pending = { name };
+    this.joining.set(account, pending);
+    const paint = await this.reserve(id).catch(() => null);
+    if (this.joining.get(account) !== pending) return new Response(null, { status: 409 });
+    this.joining.delete(account);
+    if (!paint || (!this.accounts.has(account) && this.clients.size >= socketLimit)) {
+      return new Response(null, { status: 503 });
     }
+    const color = previous?.color ?? paint;
+    name = pending.name;
     const now = Date.now();
     const driver = {
       account, name, id, color, number: number || previous?.number,
@@ -171,6 +171,7 @@ export class DriveRooms extends DurableObject {
   webSocketMessage(socket, raw) {
     const entry = this.clients.get(socket);
     if (!entry) return;
+    this.messages++;
     const player = entry.driver;
     const now = Date.now();
     if (this.expired(socket, player, now)) return;
@@ -239,7 +240,8 @@ export class DriveRooms extends DurableObject {
       this.nextCount = now + 3000;
       this.counting = true;
       this.ctx.waitUntil(this.count().catch(() => {
-        // a missed population count should never stop movement.
+        // allow a transient rpc failure. repeated failures include an account pause.
+        if (++this.misses >= 2) this.pause();
       }).finally(() => { this.counting = false; }));
     }
     let delay = 300;
@@ -268,7 +270,9 @@ export class DriveRooms extends DurableObject {
       }).finally(() => {
         link.pending = false;
         if (!group.length) this.districts.delete(key);
-        else if (link.busyUntil > Date.now()) this.schedule(Math.max(10, link.since + frameMs - Date.now()));
+        else if (this.districts.has(key) && link.busyUntil > Date.now()) {
+          this.schedule(Math.max(10, link.since + frameMs - Date.now()));
+        }
       }));
       if (link.busyUntil > now) delay = frameMs;
     }
@@ -279,9 +283,32 @@ export class DriveRooms extends DurableObject {
     else if (this.clients.size) this.schedule(3000);
   }
 
+  pause() {
+    this.joining.clear();
+    this.districts.clear();
+    for (const socket of this.clients.keys()) this.remove(socket, 4004, "solo");
+    clearTimeout(this.timer);
+    this.timer = null;
+    this.activeSince = null;
+    this.misses = 0;
+    this.messages = this.requests = 0;
+  }
+
   async count() {
+    const now = Date.now();
+    this.requests++;
+    const usage = {
+      hostMs: Math.max(0, now - (this.activeSince ?? now)),
+      messages: this.messages, requests: this.requests,
+    };
     const seats = Array.from(this.clients.values(), ({ driver }) => [driver.id, driver.color]);
-    const total = await this.presence().population(this.host, seats);
+    const total = await withDeadline(presence(this.env).population(this.host, seats, usage));
+    if (total === null) return this.pause();
+    this.misses = 0;
+    // retain any work that arrived while the report was in flight.
+    this.messages -= usage.messages;
+    this.requests -= usage.requests;
+    this.activeSince = this.clients.size ? now : null;
     for (const entry of this.clients.values()) {
       if (entry.total === total) continue;
       entry.total = total;
@@ -290,6 +317,7 @@ export class DriveRooms extends DurableObject {
   }
 
   async exchange(key, group, viewers, link) {
+    this.requests++;
     link.stub ??= this.env.DISTRICTS.getByName(key, { locationHint: "enam" });
     const { rows, peers } = await link.stub.exchange(this.host, group);
     const now = Date.now();
@@ -348,7 +376,7 @@ export class DriveRooms extends DurableObject {
     this.nextCount = 0;
     this.schedule(10);
     if (socket.readyState === WebSocket.OPEN) {
-      if (code === 4000 || code === 4001 || code === 4003) send(socket, { type: "closed", code });
+      if (code === 4000 || code === 4001 || code === 4003 || code === 4004) send(socket, { type: "closed", code });
       socket.close(code, reason);
     }
   }

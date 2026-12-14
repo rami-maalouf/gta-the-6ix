@@ -103,6 +103,7 @@ function panel(view, signal) {
     }
   }, { signal, capture: true });
   view.append(dock);
+  signal.addEventListener("abort", () => dock.remove(), { once: true });
   const rows = new Map();
   let total = 0;
   function population(value = total) {
@@ -149,7 +150,7 @@ function panel(view, signal) {
 
 // keep the relay session separate from the simulation. during a credential
 // refresh, wait for a new welcome before retiring the previous connection.
-function connect(signal, receive, status) {
+function connect(signal, receive, status, solo) {
   const url = new URL("/drive", location.href);
   url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
   let active, pending, lastReply, timeout, retry, refresh, failures = 0;
@@ -197,6 +198,8 @@ function connect(signal, receive, status) {
     ws.onclose = disconnected;
     function disconnected({ code }) {
       if (ws !== active && ws !== pending) return;
+      // a pause applies to both the active drive and any refresh in progress.
+      if (code === 4004) return solo();
       if (ws === active) {
         active = null;
         clearTimeout(refresh);
@@ -206,11 +209,12 @@ function connect(signal, receive, status) {
         clearTimeout(timeout);
       }
       const final = { 4001: "Sign in again", 4002: "Playing in another tab", 1008: "Offline" }[code];
-      if (final || failures >= 4) {
+      if (final) {
         stop();
-        status(final || "Offline");
+        status(final);
         return;
       }
+      if (failures >= 4) return solo();
       if (!active) status("Reconnecting");
       clearTimeout(retry);
       retry = setTimeout(open, 1000 * 2 ** failures++);
@@ -232,6 +236,21 @@ function connect(signal, receive, status) {
   signal.addEventListener("abort", () => { clearInterval(heartbeat); stop(); }, { once: true });
   open();
   return send;
+}
+
+function explainSolo(view, signal) {
+  // wait until a paused driver can see the road again.
+  const dialog = document.querySelector("dialog[open]");
+  if (dialog) {
+    dialog.addEventListener("close", () => explainSolo(view, signal), { once: true, signal });
+    return;
+  }
+  const note = document.createElement("div");
+  note.className = "online-solo";
+  note.setAttribute("role", "status");
+  view.append(note);
+  note.innerHTML = "<strong>Multiplayer unavailable</strong>Keep driving solo.";
+  setTimeout(() => note.remove(), 6000);
 }
 
 // bind one reusable nameplate texture to each car. depth testing lets buildings
@@ -304,7 +323,9 @@ function distantCars(scene, cars, ground) {
 }
 
 export function sixOnline({ scene, camera, renderer, cars, gt, suggestPaint, setDriverNumber, view, signal, schedule }) {
-  const display = panel(view, signal);
+  const session = new AbortController();
+  const drive = AbortSignal.any([signal, session.signal]);
+  const display = panel(view, drive);
   const peers = new Map(), vehicles = [], plates = [], walkers = [], visible = [];
   const labels = [], placed = [];
   const point = new T.Vector3();
@@ -381,7 +402,18 @@ export function sixOnline({ scene, camera, renderer, cars, gt, suggestPaint, set
     } else if (m.type !== "state" && m.type !== "welcome") return;
     schedule();
   }
-  const send = connect(signal, packet, clear);
+  function solo() {
+    session.abort();
+    for (const peer of peers.values()) remove(peer);
+    distant?.([]);
+    people?.dispose();
+    const url = new URL(location.href);
+    url.searchParams.set("online", "0");
+    history.replaceState(history.state, "", url);
+    view.dispatchEvent(new Event("drive-solo"));
+    explainSolo(view, signal);
+  }
+  const send = connect(drive, packet, clear, solo);
   function publish(local, now) {
     if (!me) return;
     if (!local) {

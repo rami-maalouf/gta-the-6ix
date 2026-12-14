@@ -164,7 +164,12 @@ export async function authenticate(request, env, destination) {
   const auth = betterAuth(options ?? accountOptions(env, url.origin));
   const response = await auth.handler(new Request(url, { method: "POST", headers, body: JSON.stringify(body) }));
   if (player && response.ok) {
-    await drive(env, player).fetch(url.origin + "/leave", { method: "POST", headers: { "X-Player-Id": player.id } });
+    // always return the revoked session's clearing cookies, even during a service pause.
+    try {
+      await drive(env, player).fetch(url.origin + "/leave", { method: "POST", headers: { "X-Player-Id": player.id } });
+    } catch {
+      console.warn("live sign-out unavailable");
+    }
   }
   // forward cookies but never expose the session token or provider user object to page scripts.
   const result = new Headers(response.headers);

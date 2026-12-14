@@ -152,6 +152,9 @@ export function pauseMenu(world, view, { signal, focus, ready, info, change }) {
   const cancel = find(".pause-cancel");
   find(".pause-city").textContent = place.city;
   document.body.append(dialog);
+  view.addEventListener("drive-solo", () => {
+    find(".pause-online").hidden = true;
+  }, { signal });
 
   function open() {
     if (!ready() || document.querySelector("dialog[open]")) return;

@@ -27,7 +27,7 @@ async function launch() {
   await mkdir(join(scratch, "deck"));
   await mkdir(join(scratch, "hosting"));
   for (const file of [
-    "hosting/drive-rooms.js", "hosting/drive-routing.js", "hosting/district.js",
+    "hosting/drive-rooms.js", "hosting/drive-budget.js", "hosting/drive-routing.js", "hosting/district.js",
     "hosting/neighborhood.js", "deck/vehicle-options.js",
   ]) await copyFile(join(import.meta.dir, "..", file), join(scratch, file));
   await Bun.write(join(scratch, "fixture.mjs"), `

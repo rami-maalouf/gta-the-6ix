@@ -8,6 +8,7 @@ import { session } from "./session.js";
 import { accountOrigin, authenticate, currentPlayer, joinDrive, publicPlayer, usernameRequest } from "./accounts.js";
 import { cityWaitlist } from "./city-waitlist.js";
 import { providers } from "./auth-config.js";
+import { multiplayerAvailable } from "./drive-budget.js";
 import { hubOrigin, linkProfile } from "./hub-profile.js";
 import { regions, worldPages } from "./worlds.js";
 import { recordPlay } from "./world-activity.js";
@@ -43,11 +44,12 @@ function destination(path) {
   return path === "/cities/" || pages.has(path) || starts.has(path) ? path : "/play/";
 }
 
-function entry(env, next, player) {
+async function entry(env, next, player) {
   const state = { ...providers(env), next, player: player && publicPlayer(player) };
   const region = regions[worldPages.get(next)];
   if (region) state.city = region.name;
   if (player) {
+    state.soloOnly = !(await multiplayerAvailable(env));
     state.spawns = place.spawns.map(spot => ({ ...spot, path: startPath(spot.id) }));
     // keep a shared walk, metro ride or flight selected until the driver changes it.
     const linked = starts.get(next);
@@ -239,6 +241,10 @@ export default {
       }
       const mode = url.searchParams.get("online");
       if (account || (path === "/play/" && mode !== "0" && mode !== "1")) return entry(env, next, driver);
+      if (path === "/play/" && mode === "1" && !(await multiplayerAvailable(env))) {
+        url.searchParams.set("online", "0");
+        return new Response(null, { status: 302, headers: { ...privateHeaders, Location: url.href } });
+      }
       return grantAssets(request, env, url, auth, path === "/play/" ? driver.number : undefined);
     }
 

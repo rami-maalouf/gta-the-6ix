@@ -134,6 +134,10 @@ function mount(world) {
       resize();
     }
   }
+  view.addEventListener("drive-solo", () => {
+    online = null;
+    schedule();
+  }, { signal, once: true });
   const dialogs = { signal, focus, ready: () => ready && !status.isConnected, change: changePause };
   const pause = pauseMenu(world, view, {
     ...dialogs,

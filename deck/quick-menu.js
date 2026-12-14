@@ -48,10 +48,15 @@ export function quickMenu(world, view, { signal, focus, change, ready, online, d
   dialog.querySelector("h2").textContent = place.city;
   dialog.querySelector(".menu-close").onclick = close;
 
+  function showPauseMode() {
+    dialog.querySelector("footer span").textContent = online() ? "Paused locally · World stays live" : "Game paused";
+  }
+  view.addEventListener("drive-solo", showPauseMode, { signal });
+
   function refresh() {
     const walking = world.dataset.walking === "true";
     dialog.querySelector("p").textContent = view.querySelector(".street").textContent || place.district;
-    dialog.querySelector("footer span").textContent = online() ? "Paused locally · World stays live" : "Game paused";
+    showPauseMode();
     // take one snapshot per open. the minimap already contains the current route.
     const canvas = dialog.querySelector("canvas");
     const map = view.querySelector(".atlas canvas");

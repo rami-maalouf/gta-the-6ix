@@ -1,3 +1,26 @@
+.road-view .online-solo {
+  position: absolute;
+  top: calc(var(--hud-top, 18px) + 56px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  pointer-events: none;
+  padding: 9px 16px;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  border-radius: 14px;
+  background: #0b1726f5;
+  box-shadow: var(--rim);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+}
+.online-solo strong {
+  display: block;
+  color: #a4fae6;
+  font-weight: 600;
+}
 .road-view .online-drive {
   position: absolute;
   top: 72px;

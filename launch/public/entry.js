@@ -289,6 +289,10 @@ function account(state) {
     el("member").hidden = false;
     driverIdentity(state.player, draft, callbackURL, state.edition, state.memberSince);
     startingPoints(state);
+    if (state.soloOnly) {
+      el("join").hidden = true;
+      el("drive").querySelector("small").textContent = "Multiplayer is temporarily unavailable";
+    }
     el("signout").onclick = async () => {
       if (await request("sign-out", {}, "Couldn’t sign out. Try again.")) {
         remember("");
