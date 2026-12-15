@@ -547,10 +547,10 @@ function ground(model) {
   });
 }
 
-export function makeAirframe(scene) {
+export function makeAirframe(scene, parent = scene) {
   const models = new Map(),
     plane = new T.Object3D();
-  scene.add(plane);
+  parent.add(plane);
   const offset = new T.Vector3();
   const sun = scene.children.find((light) => light.isDirectionalLight);
   let active,
@@ -571,7 +571,7 @@ export function makeAirframe(scene) {
         const model = build(profile, false);
         ground(model);
         plane.add(model.plane);
-        scene.add(model.contact, model.shadow);
+        parent.add(model.contact, model.shadow);
         models.set(profile, model);
       }
       active = models.get(profile);

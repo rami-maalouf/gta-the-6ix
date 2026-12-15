@@ -70,6 +70,9 @@ try {
   await page.waitForFunction(() => Number(document.querySelector("[data-testid=city-pose]").textContent.split(",")[7]) > 8);
   await page.keyboard.up("w");
   await shot("driving");
+  for (const path of assets) {
+    assert.doesNotMatch(path, /\/(region[.-]|airports\.json|aircraft\.js|airfield\.js|air-traffic\.js|flight-clouds[.])/);
+  }
   for (let i = 0; i < 3; i++) {
     const start = Date.now();
     await tap("plane");

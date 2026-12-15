@@ -355,17 +355,16 @@ function airportScene(parent, scene, airport, makeLabels) {
   };
 }
 
-export function createAirfield(scene, district, maps, airports) {
+export function createAirfield(scene, group, region) {
   const lake = scene.getObjectByName("lake");
-  const group = new T.Object3D();
+  const { airports } = region;
   group.name = "Airports";
-  group.visible = false;
-  scene.add(group);
   let animate;
   return (pose, dt, hour = 13) => {
-    group.visible = Boolean(pose);
     lake.visible = !pose;
-    if (!pose) return;
+    // hidden children still update their world matrices every driving frame.
+    if (!pose) return group.removeFromParent();
+    if (!group.parent) scene.add(group);
     if (!animate) {
       const ids = new Set(["L", "R"]);
       for (const airport of airports) {
@@ -374,7 +373,7 @@ export function createAirfield(scene, district, maps, airports) {
       }
       const labels = markingAtlas([...ids]);
       const fields = airports.map((airport) => airportScene(group, scene, airport, labels));
-      const updateHorizon = horizon(group, scene, district);
+      const updateHorizon = horizon(group, scene, { region });
       animate = (p, t, clock) => {
         const dark = sunlight(clock).lights;
         for (const update of fields) update(p, t, dark);

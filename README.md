@@ -227,6 +227,8 @@ These are local tours. Starting one ends an active race. **Street** or **Esc** r
 
 ## Flying
 
+Toronto loads the regional map and airports when you choose a flight or take the ferry to Centre Island. The game pauses while the scenery loads. Choose **Back to street** to cancel or **Try again** if the connection fails. After 15 seconds back on the street the game releases the terrain textures and flight chart. A quick return to the runway reuses them.
+
 Choose **Overcast**, **Rain** or **Snow** in the clock menu and climb through the clouds into sunlight. Rain and snow thin out on the climb and return on descent. The game skips 3D clouds while driving and in clear weather. Phones use a smaller cloud image. Even when the game turns off 3D clouds to save memory or keep the frame rate steady, the weather still follows your altitude.
 
 The game recreates the Toronto end of four scheduled Montréal services. It uses example aircraft assignments, which can vary by date. Departures begin on the runway. Choose **Land** to join an inbound service on final approach. The other planes are simulated locally by default. Montréal is outside the playable area.
@@ -359,6 +361,7 @@ bun scene/check-pause.mjs
 bun scene/check-world.mjs
 bun scene/check-transit.mjs
 bun scene/check-plane.mjs
+bun scene/check-aerial-scenery.mjs
 bun scene/check-flight-speed.mjs
 TOUCH=1 bun scene/check-flight-speed.mjs http://127.0.0.1:8785/
 bun scene/check-handling.mjs
