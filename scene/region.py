@@ -15,6 +15,7 @@ import numpy as np
 import osmium
 import shapely
 from area import BOUNDS
+from island_ground import IslandGround
 from PIL import Image, ImageDraw, ImageFilter
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import linemerge
@@ -68,6 +69,10 @@ def uv(p):
     return ((west - p[1]) / step, (p[0] - north) / step)
 
 
+# the islands sit south of downtown, between billy bishop and the eastern gap.
+island_ground = IslandGround(uv((0, 3000)), uv((4000, -7000)))
+
+
 def collect(file):
     # coast ways in the lake relation are often untagged, so resolve them by id.
     coast = {}
@@ -95,6 +100,8 @@ def collect(file):
         if not (-100 < u < size[0] + 100 and -100 < v < size[1] + 100):
             continue
         t = w.tags
+        if island_ground.contains((u, v), margin=40):
+            island_ground.collect(w, (uv(local(n)) for n in w.nodes))
         if "building" in t:
             if len(w.nodes) < 4:
                 continue
@@ -175,6 +182,9 @@ islands = [p for p in linemerge(lines["inner"]).geoms if p.is_ring]
 for p in islands:
     pts = [uv(q) for q in p.coords]
     shore.polygon(pts, 255)
+    if island_ground.contains(pts[0]):
+        island_ground.coasts.append(pts)
+    # keep the original coastal fringe where the filtered island meets water.
     ctx.polygon(pts, "#597744")
     ctx.line(pts, "#b1a989", width=1)
 for way, pts in sorted(paths, key=lambda row: roads[row[0]]):
@@ -206,15 +216,20 @@ for x, z, w, h, d, angle in structures:
     ]
     footprints.polygon(footprint, min(130, 72 + round(h)))
 land.paste((25, 29, 34), mask=contact.filter(ImageFilter.GaussianBlur(1.1)))
+island_ground.paint(land)
 
 # split into two tiles for mobile gpus with smaller texture limits.
 for index in range(2):
     box = (3072 * index, 0, 3072 * (index + 1), size[1])
     rgb = np.array(land.crop(box), dtype=np.int16)
-    jitter = np.random.default_rng(index).normal(0, 7, rgb.shape[:2]).astype(np.int16)
+    # trade a little random grain for the mapped detail on the eastern tile.
+    grain = 6.5 if index == 1 else 7
+    jitter = (
+        np.random.default_rng(index).normal(0, grain, rgb.shape[:2]).astype(np.int16)
+    )
     tex = Image.fromarray(np.clip(rgb + jitter[:, :, None], 0, 255).astype(np.uint8))
     tex.putalpha(alpha.crop(box))
-    tex.save(root / f"region-{index}.webp", quality=78, method=3)
+    tex.save(root / f"region-{index}.webp", quality=78, method=4 if index == 1 else 3)
 print(
     len(paths),
     "roads",

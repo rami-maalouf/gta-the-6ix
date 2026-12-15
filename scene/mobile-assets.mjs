@@ -1,4 +1,5 @@
 // run bun scene/mobile-assets.mjs after replacing a car, a material or the regional survey.
+// pass --region-only to rebuild just the two flight map tiles.
 // shrink before delivery so a phone never has to decode the desktop texture first.
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
@@ -9,14 +10,15 @@ import sharp from "sharp";
 const deck = join(import.meta.dir, "../deck");
 const cars = join(deck, "mobile");
 const materials = join(deck, "materials");
-await mkdir(cars, { recursive: true });
-await mkdir(join(materials, "mobile"), { recursive: true });
 for (const i of [0, 1]) {
   await sharp(join(deck, `region-${i}.webp`))
     .resize(1024, 1536)
-    .webp({ quality: 88, alphaQuality: 100 })
+    .webp({ quality: 88, alphaQuality: 100, effort: i === 1 ? 5 : 4 })
     .toFile(join(deck, `region-${i}-mobile.webp`));
 }
+if (process.argv.includes("--region-only")) process.exit(0);
+await mkdir(cars, { recursive: true });
+await mkdir(join(materials, "mobile"), { recursive: true });
 for (const file of (await readdir(materials)).filter((name) => name.endsWith(".jpg"))) {
   await sharp(join(materials, file))
     .resize(file === "asphalt_02_Diffuse.jpg" ? 1024 : 512)
