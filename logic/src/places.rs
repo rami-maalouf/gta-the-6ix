@@ -179,7 +179,7 @@ mod tests {
         assert!(d.enter("lobby,3"));
         assert!(d.enter("roof,4"));
         assert!(!d.change_mode());
-        for _ in 0..480 {
+        for _ in 0..600 {
             d.step(Vec2::Y, false, false, 1. / 60.);
         }
         assert!((-9.66..-9.6).contains(&d.position.y));
@@ -277,8 +277,8 @@ mod tests {
         assert!(d.enter("island,3"));
         assert!(!d.enter("lobby,4"));
         assert!(!d.change_mode());
-        for _ in 0..1300 {
-            d.step(Vec2::Y, false, false, 1. / 60.);
+        for _ in 0..780 {
+            d.step(Vec2::Y, true, false, 1. / 60.);
         }
         assert!((-37.66..-37.6).contains(&d.position.y));
         assert!(d.enter("street,5"));

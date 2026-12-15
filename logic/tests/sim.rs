@@ -333,18 +333,82 @@ fn walk_turn_and_reenter_only_near_the_parked_car() {
     assert_eq!(&outside[3..6], &car[..3]);
     assert_eq!(game.get::<Transform>("camera").unwrap().position.y, 1.68);
 
-    game.hold("KeyW", 1600.);
+    game.hold("KeyW", 2400.);
     interact(&mut game);
     let away = pose(&game);
     assert_eq!(away[6], 1.);
     assert_eq!(&away[3..6], &car[..3]);
     assert!(away[1] < outside[1] - 3.);
-    game.hold("KeyS", 1950.);
+    game.hold("KeyS", 2400.);
     game.hold("ArrowLeft", 350.);
     assert!(pose(&game)[2] < outside[2] - 0.5);
     interact(&mut game);
     assert_eq!(pose(&game), car);
     assert_eq!(game.get::<Transform>("camera").unwrap().position.y, 1.55);
+}
+
+#[test]
+fn running_needs_forward_input_and_eases_back_to_walking_or_reverse() {
+    for key in ["ShiftLeft", "ShiftRight", "Space"] {
+        let mut g = game();
+        interact(&mut g);
+        let start = pose(&g);
+        g.hold(key, 200.);
+        assert_eq!(pose(&g), start);
+        g.key_down("KeyW");
+        g.run(350.);
+        assert_eq!(pose(&g)[7], 1.8);
+        g.key_down(key);
+        g.run(150.);
+        assert!((2.5..4.).contains(&pose(&g)[7]));
+        g.run(350.);
+        assert_eq!(pose(&g)[7], 5.6);
+        g.key_up(key);
+        g.run(100.);
+        assert!((3.5..4.5).contains(&pose(&g)[7]));
+        g.run(200.);
+        assert_eq!(pose(&g)[7], 1.8);
+        g.key_up("KeyW");
+        g.key_down(key);
+        g.key_down("KeyS");
+        g.run(50.);
+        assert!((0.5..1.5).contains(&pose(&g)[7]));
+        g.run(350.);
+        assert_eq!(pose(&g)[7], -1.4);
+        g.key_up("KeyS");
+        g.run(200.);
+        assert_eq!(pose(&g)[7], 0.);
+        assert_eq!(&pose(&g)[3..7], &start[3..7]);
+    }
+}
+
+#[test]
+fn controller_run_scales_with_the_stick_and_shift_does_not_brake_a_car() {
+    let mut g = game();
+    g.key_down("ShiftLeft");
+    g.hold("KeyW", 800.);
+    let mut regular = game();
+    regular.hold("KeyW", 800.);
+    assert_eq!(pose(&g), pose(&regular));
+
+    let mut g = game();
+    interact(&mut g);
+    let heading = pose(&g)[2];
+    let mut options = Options {
+        controller: "0.5,0.5,0,1,".into(),
+        ..Options::default()
+    };
+    g.bind(&options.values(), None).unwrap();
+    g.run(500.);
+    let turn = pose(&g);
+    assert_eq!(turn[7], 2.8);
+    assert!((0.5..0.6).contains(&(turn[2] - heading)));
+    options.controller.clear();
+    g.bind(&options.values(), None).unwrap();
+    g.run(300.);
+    assert_eq!(pose(&g)[7], 0.);
+    interact(&mut g);
+    assert_eq!(pose(&g)[6], 0.);
 }
 
 #[test]

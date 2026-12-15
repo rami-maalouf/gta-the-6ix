@@ -16,6 +16,8 @@ const AXLE: f32 = 1.26;
 const CAR_LENGTH: f32 = 2. * (AXLE + CAR_RADIUS);
 const CURB_SPEED_RETAINED: f32 = 0.8;
 const WALK_RADIUS: f32 = 0.35;
+const WALK_SPEED: f32 = 1.8;
+const RUN_SPEED: f32 = 5.6;
 
 // road speed at redline, followed by available drive force per unit mass.
 const RATIOS: [(f32, f32); 6] = [
@@ -223,7 +225,7 @@ impl Driver {
         }
     }
 
-    pub fn step(&mut self, axis: Vec2, brake: bool, interact: bool, dt: f32) -> bool {
+    pub fn step(&mut self, axis: Vec2, brake_or_run: bool, interact: bool, dt: f32) -> bool {
         if interact && self.highway == 0 && self.change_mode() {
             return true;
         }
@@ -237,7 +239,7 @@ impl Driver {
             && self.handbrake == 0.
             && self.reverse_delay == 0.
             && self.shift == 0.
-            && (!brake || self.walking)
+            && (!brake_or_run || self.walking)
             && !self.parked.iter().any(Parked::moving)
         {
             return false;
@@ -251,12 +253,9 @@ impl Driver {
         let paved = !street || on_road(self.position);
         self.impact = (self.impact - 3. * dt).max(0.);
         if self.walking {
-            self.heading += axis.x * 2.4 * dt;
-            let target = if axis.y > 0. { 3.2 } else { 2. } * axis.y;
-            let facing = self.forward();
-            self.velocity = facing * approach(self.velocity.dot(facing), target, 14. * dt);
+            self.walk(axis, brake_or_run, dt);
         } else {
-            self.drive(axis, brake, paved, dt);
+            self.drive(axis, brake_or_run, paved, dt);
         }
         self.position += self.velocity * dt;
         if !self.on_highway(previous.0, dt) {
@@ -276,6 +275,25 @@ impl Driver {
             self.update_rpm(dt);
         }
         true
+    }
+
+    fn walk(&mut self, axis: Vec2, run: bool, dt: f32) {
+        let pace = if axis.y < 0. {
+            1.4
+        } else if run {
+            RUN_SPEED
+        } else {
+            WALK_SPEED
+        };
+        let speed = self.velocity.dot(self.forward());
+        let target = axis.y * pace;
+        // plant a foot to stop or reverse, then build up to the new pace.
+        let slowing = (target - speed) * speed < 0.;
+        let next = approach(speed, target, if slowing { 16. } else { 9. } * dt);
+        // ease into a wider turn at speed without slowing a pivot in place.
+        let stride = ((next - WALK_SPEED) / (RUN_SPEED - WALK_SPEED)).clamp(0., 1.);
+        self.heading += axis.x * (2.4 - 0.5 * stride) * dt;
+        self.velocity = self.forward() * next;
     }
 
     fn cross_curb(&mut self, previous: Vec2) {

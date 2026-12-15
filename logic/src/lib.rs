@@ -156,6 +156,7 @@ impl Game for TorontoDrive {
                 controller::stick(Stick::wasd().or_keys("KeyW", "KeyS", "ArrowLeft", "ArrowRight")),
             )
             .button("brake", &["Space"])
+            .button("run", &["ShiftLeft", "ShiftRight"])
             .button("interact", &["KeyE"])
             .button("plane", &["KeyF"])
             .button("bishop", &["KeyY"])
@@ -229,10 +230,13 @@ impl Game for TorontoDrive {
                 "clear"
             };
             driver.set_weather(weather);
+            // the handbrake doubles as run on foot. shift is never a car control.
+            let brake_or_run =
+                controls.brake || input.held("brake") || (driver.walking && input.held("run"));
             let advanced = moved
                 || driver.step(
                     controls.axes(input.stick("drive")),
-                    controls.brake || input.held("brake"),
+                    brake_or_run,
                     input.pressed("interact"),
                     dt,
                 );
