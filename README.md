@@ -243,16 +243,21 @@ With power on, the Dash climbs toward 420 m and the A220 toward 610 m until you 
 | W / S | Increase or decrease throttle. Releasing the key holds the current setting. Add power to recover from a stall. |
 | A / D or left / right | Steer on the ground or bank in the air. Release to level the wings. |
 | Up / down | Pitch up to climb or down to descend. |
-| [ / ] | Slow down or fast-forward flight time one step. Click the multiplier beside the compass to pick 1×, 2×, 4×, 8×, 10× or 20× directly. |
+| [ / ] | Slow down or fast-forward flight time one step. You can keep holding the throttle or banking while you click the multiplier beside the compass and choose a speed. |
 | 1 through 6 / 0 | Pick one of the six speeds in order. Press 0 to return to 1× immediately. |
 | L or Land | Start on final approach to the selected runway. Hold Space through touchdown until stopped. |
 | G or A (Cross) | Toggle landing gear above 15 m. The gear follows altitude automatically until overridden and returns to automatic below 15 m. |
 | Space | Set a gentle glide and approach speed in the air. Brake on the runway. |
 | X or Reset | Return to the start of the runway, including after a crash. |
-| C / Q / T | Cycle chase, cockpit and cinematic views, hold to look behind, or look toward the terminal while stopped, Pearson in the west or the CN Tower downtown. Drag to look around and press Escape to recenter. |
+| C | Cycle through Chase, Cockpit, Cinema and Window. Drag to look around and press Escape to recenter. |
+| Q / T | Hold Q to look behind. Press T for the terminal while stopped or to frame the plane against a local landmark in flight. |
 | M | Pan and zoom the flight chart. Select **Toronto streets** and pick a road to return to the car. The small map shows the bearing and distance to the runway. |
 
-Choose 1×, 2× or 4× on the runway, even before moving. The setting carries through the assisted climb. At 65 m, the faster options unlock up to 20×. At 20×, ten minutes of flying takes 30 seconds. The airspeed gauge still shows the aircraft's actual speed. Brake, Land, Reset and leaving flight restore 1×. The game also returns to 1× on a low approach below 65 m, in a stall or during an automatic turn at the map edge.
+For a view over the wing, press **C** three times from Chase. The cabin softens the engine and wind. Listen for the runway rumble to fade at liftoff, the gear moving and the tyres touching down. Press **H** to hide the instruments for a photo.
+
+When you approach a suitable runway, the instruments show the runway end ahead of you. If you drift, make a short correction in the direction shown. When the prompt returns to **Final approach**, hold **Space** through touchdown and braking. If you see **Go around**, release the brake, add power and climb. The prompts estimate where you will touch down and leave you in control.
+
+Choose 1×, 2× or 4× on the runway, even before moving. The setting carries through the assisted climb. At 65 m, 8×, 10× and 20× unlock. At 20×, ten minutes of flying takes 30 seconds. The airspeed gauge still shows the aircraft's actual speed. Brake, Land, Reset and leaving flight restore 1×. The game also returns to 1× on a low approach below 65 m, in a stall or during an automatic turn at the map edge.
 
 On a gamepad, press **Menu / Options** to step up and click the **left stick** to return to 1×. On a paired phone, use **−** and **+** to change speed and tap the multiplier to return to 1×.
 

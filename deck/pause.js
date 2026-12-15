@@ -52,6 +52,8 @@ function guide(world, flight) {
     ["Bank", "A D", "Fly left / right"],
     ["Pitch", "↑ ↓", "Climb / Descend"],
     ["Brake", "Space", "Brake"],
+    ["Practice landing", "L", "Land"],
+    ["Flight speed", "[ ]", "Tap multiplier"],
     ["Switch camera", "C", "Camera"],
     ["Open chart", "M", "Tap map"],
     ["Return to street", "F", "Street"],
