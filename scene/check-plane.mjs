@@ -48,6 +48,27 @@ async function camera(page, mode) {
   await page.locator('.road-view[data-camera="' + mode + '"]').waitFor({ timeout: 3000 });
   await page.waitForTimeout(650);
 }
+async function passenger(page, name) {
+  await camera(page, "window");
+  const trim = page.locator(".passenger-window");
+  assert.ok(await trim.isVisible());
+  await shot(page, name);
+  await page.keyboard.down("q");
+  await trim.waitFor({ state: "hidden", timeout: 2000 });
+  await page.keyboard.up("q");
+  await trim.waitFor({ state: "visible", timeout: 2000 });
+  await page.mouse.move(670, 300);
+  await page.mouse.down();
+  await page.mouse.move(810, 380, { steps: 5 });
+  await page.mouse.up();
+  await camera(page, "free");
+  assert.ok(await trim.isVisible());
+  await page.keyboard.press("Escape");
+  await camera(page, "window");
+  await page.keyboard.press("c");
+  await camera(page, "chase");
+  assert.ok(await trim.isHidden());
+}
 async function perf(page) {
   return await page.evaluate(async () => {
     const gl = document.querySelector(".road-view > canvas").getContext("webgl2");
@@ -121,7 +142,7 @@ async function pearson() {
   await camera(page, "cinematic");
   await shot(page, "jet-cinema");
   await key.press("c");
-  await camera(page, "chase");
+  await passenger(page, "jet-window");
   console.log("Five seconds over Pearson", await perf(page));
   await page.waitForFunction(
     () => Number(document.querySelector("[data-testid=flight]").textContent.split(",")[1]) > 420,
@@ -200,7 +221,7 @@ try {
     await camera(page, "cinematic");
     await shot(page, "cinema");
     await key.press("c");
-    await camera(page, "chase");
+    await passenger(page, "window");
     await page.waitForFunction(
       () => Number(document.querySelector("[data-testid=flight]").textContent.split(",")[2]) < -450,
       null,
@@ -351,8 +372,15 @@ try {
     await phone.locator(".camera").tap();
     await camera(phone, "driver");
     await shot(phone, "mobile-cockpit");
+    await phone.locator(".camera").tap();
+    await camera(phone, "cinematic");
+    await phone.locator(".camera").tap();
+    await camera(phone, "window");
+    assert.ok(await phone.locator(".passenger-window").isVisible());
+    await shot(phone, "mobile-window");
     await phone.getByTestId("approach").tap();
     await camera(phone, "chase");
+    assert.ok(await phone.locator(".passenger-window").isHidden());
     await phone.setViewportSize({ width: 844, height: 390 });
     await phone.waitForTimeout(600);
     await shot(phone, "landscape");

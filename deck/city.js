@@ -205,7 +205,7 @@ function mount(world) {
     const damage = replay?.broken ?? broken;
     parking.sync(replay?.parked ?? parked);
     const subject = flight || driver;
-    if (flight && !airRig) airRig = createAircraft(scene, camera);
+    if (flight && !airRig) airRig = createAircraft(scene, camera, view);
     rig = flight ? airRig : roadRig;
     const hour = replay?.hour ?? clock.update(now);
     if (places?.update(driver, dt, hour, flight || transit.active || replay, renderer)) {
@@ -226,7 +226,7 @@ function mount(world) {
         el(".camera span"),
         rig.mode === "driver" && (flight || !pose.walking)
           ? "Cockpit"
-          : { chase: "Chase", driver: "Driver", cinematic: "Cinema", free: "Free look" }[rig.mode] ||
+          : { chase: "Chase", driver: "Driver", cinematic: "Cinema", window: "Window", free: "Free look" }[rig.mode] ||
               "Camera",
       );
     }
@@ -487,7 +487,7 @@ function mount(world) {
   }
   function setMode(mode) {
     if (!rig) return;
-    if (["driver", "chase", "cinematic"].includes(mode)) driveMode = mode;
+    if (["driver", "chase", "cinematic", "window"].includes(mode)) driveMode = mode;
     rig.setMode(mode);
     focus();
     schedule();
@@ -525,7 +525,8 @@ function mount(world) {
     "click",
     () => {
       if (!rig || (!flight && pose?.walking)) return;
-      setMode({ chase: "driver", driver: "cinematic", cinematic: "chase" }[rig.mode] || driveMode);
+      const next = { chase: "driver", driver: "cinematic", cinematic: flight ? "window" : "chase", window: "chase" };
+      setMode(next[rig.mode] || driveMode);
     },
     { signal },
   );
