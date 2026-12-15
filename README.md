@@ -165,8 +165,13 @@ Start driving or tap the speaker to enable sound. The speaker mutes everything. 
 | 88.6 Afterhours | House and synthwave | Gardiner Glow, Last Ferry |
 | 94.9 Junction | Hip-hop and R&B | Westbound Glass, Warm Signal |
 | 103.5 Islands | Funk and soul | Hanlan’s Point, Lanterns on the Lake |
+| 96.7 Mixtape | Alt R&B and cloud rap | Sunroof Tape, Rearview Lullaby |
+| 90.3 Boom Bap | Boom bap and jazz rap | Dufferin Cypher, Rewind Mile |
+| 98.1 Dub Harbour | Reggae and dub | Ferry Dub, Bathurst Riddim |
+| 92.5 Lakeshore Lounge | Bossa and lounge | Sunday Ferry Bossa, Canoe Slow |
+| 107.1 Club Lines | Techno and electro | Union Line Drive, Blue Night Platform |
 
-Each station cycles through two original instrumentals. The game streams one track at a time. The in-game artist names are fictional. The [scores and synthesizers](scene/music/) need only uv and FFmpeg to render again. For example, run `uv run scene/music/islands.py` from the checkout to rebuild the Islands tracks.
+Each station cycles through two original instrumentals. The game streams one track at a time. The in-game artist names are fictional, and the music is synthesized from scratch rather than sampled from existing recordings. The [scores and synthesizers](scene/music/) need only uv and FFmpeg to render again. For example, run `uv run scene/music/islands.py` from the checkout to rebuild the Islands tracks, or `uv run scene/music/mixtapes.py` for the five newer stations.
 
 For a quieter ride, switch off the radio and leave **Effects** on. You'll hear Toronto street recordings underneath the simulated traffic. Step outside for the full sound of the sidewalk, then press **N** to hear the city settle down at night. Nearby pedestrians influence where you hear voices and footsteps. The driver's seat muffles the street through the windows.
 

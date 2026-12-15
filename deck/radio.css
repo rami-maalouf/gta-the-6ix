@@ -28,6 +28,36 @@
   --sun: #fff3ae;
   --ink: #115069;
 }
+.car-radio[data-station="mixtape"] {
+  --dial: #d7b8ff;
+  --sky: #9b7de8;
+  --sun: #ffd1e8;
+  --ink: #2b1748;
+}
+.car-radio[data-station="boombap"] {
+  --dial: #ffd27a;
+  --sky: #c98a3e;
+  --sun: #fff0c2;
+  --ink: #3a2411;
+}
+.car-radio[data-station="dub"] {
+  --dial: #9ef0a0;
+  --sky: #41b36b;
+  --sun: #ffe066;
+  --ink: #15381f;
+}
+.car-radio[data-station="lounge"] {
+  --dial: #ffc9a8;
+  --sky: #d9826b;
+  --sun: #ffe9b8;
+  --ink: #472119;
+}
+.car-radio[data-station="club"] {
+  --dial: #7ef7ff;
+  --sky: #3c6df0;
+  --sun: #ff6fd8;
+  --ink: #0d1333;
+}
 :is([data-walking="true"], [data-flight="true"], [data-clean], [data-transit]) .car-radio,
 .road-view:is([data-garage], [data-replay], [data-transit-open="true"]) .car-radio,
 .road-view:has(

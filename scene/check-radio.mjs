@@ -187,7 +187,21 @@ async function desktop(browser) {
   await fresh.locator(".tools .sound").click();
   await playing(fresh, "afterhours-1");
   await fresh.keyboard.press("[");
-  await playing(fresh, "islands-1");
+  await playing(fresh, "club-1");
+  await fresh.keyboard.press("]");
+  await playing(fresh, "afterhours-1");
+  await fresh.locator(".fm-toggle").click();
+  for (const [station, file] of [
+    [3, "mixtape-1"],
+    [4, "boombap-1"],
+    [5, "dub-1"],
+    [6, "lounge-1"],
+    [7, "club-1"],
+  ]) {
+    await fresh.locator(`.fm-stations [data-station="${station}"]`).click();
+    await playing(fresh, file);
+  }
+  await fresh.locator(".fm-toggle").click();
   const regional = await fresh.locator(".journey-open").count() > 0;
   const shortcut = regional ? "Shift+O" : "O";
   assert.equal(await fresh.locator(".fm-toggle").getAttribute("aria-keyshortcuts"), shortcut);

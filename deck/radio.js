@@ -31,6 +31,56 @@ const stations = [
       ["Lanterns on the Lake", "The Wards"],
     ],
   },
+  {
+    id: "mixtape",
+    name: "Mixtape",
+    fm: "96.7",
+    genre: "Alt R&B / cloud rap",
+    tracks: [
+      ["Sunroof Tape", "Halo Motel"],
+      ["Rearview Lullaby", "Pale Ferris"],
+    ],
+  },
+  {
+    id: "boombap",
+    name: "Boom Bap",
+    fm: "90.3",
+    genre: "Boom bap / jazz rap",
+    tracks: [
+      ["Dufferin Cypher", "Crate Ferry"],
+      ["Rewind Mile", "Ossington Tape"],
+    ],
+  },
+  {
+    id: "dub",
+    name: "Dub Harbour",
+    fm: "98.1",
+    genre: "Reggae / dub",
+    tracks: [
+      ["Ferry Dub", "Harbour Selectors"],
+      ["Bathurst Riddim", "Lakeshore Dub Crew"],
+    ],
+  },
+  {
+    id: "lounge",
+    name: "Lakeshore Lounge",
+    fm: "92.5",
+    genre: "Bossa / lounge",
+    tracks: [
+      ["Sunday Ferry Bossa", "The Harbourside Trio"],
+      ["Canoe Slow", "Mavis Lantern"],
+    ],
+  },
+  {
+    id: "club",
+    name: "Club Lines",
+    fm: "107.1",
+    genre: "Techno / electro",
+    tracks: [
+      ["Union Line Drive", "Roncesvalles Machine"],
+      ["Blue Night Platform", "Gerrard Circuit"],
+    ],
+  },
 ];
 
 const key = "6ix.audio.v1";
