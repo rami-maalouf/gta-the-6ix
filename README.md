@@ -127,6 +127,8 @@ On small screens, open Menu for actions such as getting out, changing the camera
 | F or Fly | Switch from driving or walking to Billy Bishop. F or Street brings you back. |
 | U / Shift+U | Launch a jet ski / take the helm of the Island ferry. Press U on the water to return to the street. |
 | W / S and A / D on foot | Walk forward or backward and turn. The gold dot marks the parked car. |
+| Shift or Space on foot | Hold while moving forward to run. Release to walk. |
+| Q on foot | Say hello to the pedestrian marked by the prompt. |
 | V or Garage | When stopped in free drive, choose a car, change its paint or repair damage. |
 | I | Switch between the driver's seat and chase view. |
 | O or the radio dial | Open the tuner, skip the song, switch the radio off or adjust music and effects separately. |
@@ -134,7 +136,7 @@ On small screens, open Menu for actions such as getting out, changing the camera
 | Z or Horn in the tuner | Sound the car horn. |
 | G / Shift+G | In street mode, jump to the eastbound or westbound Gardiner approach. |
 | J | Enter the place shown nearby, ride the lift or take the ferry. Escape returns to the street. |
-| C | Cycle through chase, driver and cinematic cameras. |
+| C | Cycle through driving cameras. On foot, switch between following your character and looking through their eyes. |
 | Hold Q | Look behind the car in a driving camera. Release to return. |
 | T | Look at the CN Tower or return to your driving camera. |
 | Drag | Look horizontally and vertically. Escape or double-click to recenter. |
@@ -144,7 +146,15 @@ On small screens, open Menu for actions such as getting out, changing the camera
 | R or Races | Open City events, choose a solo time trial, play Street scramble or return to free drive. |
 | Restart | Reset the car, parked vehicles and street furniture, then return to Bremner in chase view. |
 
-On a touchscreen, drag the drive stick up or down for speed and sideways for steering. The Brake button applies the handbrake. After getting out, the stick controls walking. Tap the radio dial between those controls to change the music.
+On a touchscreen, drag the drive stick up or down for speed and sideways for steering. The Brake button applies the handbrake. Tap the radio dial between those controls to change the music.
+
+### Exploring on foot
+
+Stop the car and press **E**, or tap **Menu** and **Get out**. The camera follows your character. Drag to look around or press **C** for a first-person view. On touchscreens, drag the **Walk** stick forward and hold **Run** with your other thumb.
+
+Walk up to someone on the sidewalk and face them. Tap **Say hello** above their head or press **Q**. They'll turn, wave and reply before continuing on their way. You can move away at any time. On a gamepad, hold **A** to run and use **X** when the greeting appears.
+
+To get back in, follow the gold dot on the map to your car and press **E** or choose **Get in**. Taking a flight or watercraft trip while on foot also preserves your parked car.
 
 ### The 6ix FM
 
@@ -366,6 +376,7 @@ bun exact.mjs test web
 bun scene/check.mjs
 bun scene/check-radio.mjs
 bun scene/check-dashboard.mjs
+bun scene/check-walking.mjs
 bun scene/check-pause.mjs
 bun scene/check-world.mjs
 bun scene/check-transit.mjs
