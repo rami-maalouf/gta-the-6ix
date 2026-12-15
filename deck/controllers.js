@@ -211,7 +211,12 @@ export function controllers(world, view, { signal, focus, read, move, glance, ac
       menu(action);
       return;
     }
-    const { boat, flight } = read();
+    const { boat, flight, pose } = read();
+    if (action === "greet") {
+      // a phone tap can arrive after the person has walked away.
+      if (!boat && !flight && pose?.walking && world.hasAttribute("data-greet")) tapKey(world, "KeyQ");
+      return;
+    }
     if (boat) {
       // keep cruise and sail back distinct if a phone tap arrives just after docking.
       if (action === "tower" && boat.pose.docked) return view.querySelector(".roundtrip").click();
@@ -232,9 +237,10 @@ export function controllers(world, view, { signal, focus, read, move, glance, ac
     const { pose, flight, boat } = read();
     if (!pose) return;
     const mode = flight ? "fly" : boat || !pose.walking ? "drive" : "walk";
+    const canGreet = mode === "walk" && world.hasAttribute("data-greet");
     const active = enabled();
     menuLabel = (padName || panel.connected) && active ? menu() : null;
-    const padFrame = pad.sample(menuLabel ? "menu" : mode, active);
+    const padFrame = pad.sample(menuLabel ? "menu" : mode, active, canGreet);
     if (padName !== (padFrame?.name || "")) {
       padName = padFrame?.name || "";
       panel.gamepad(padName);
@@ -275,6 +281,7 @@ export function controllers(world, view, { signal, focus, read, move, glance, ac
     if (panel.connected && now - lastSend >= 50) {
       lastSend = now;
       const state = snapshot(pose, flight, boat, mode, world, view);
+      if (mode === "walk") state.greet = canGreet;
       state.map = chart(now, !!boat);
       state.menu = world.hasAttribute("data-paused") ? "Paused" : menuLabel;
       panel.send(state);

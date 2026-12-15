@@ -104,7 +104,7 @@ $("#mac-menu").oncancel = (event) => {
   send("back");
 };
 // a second thumb gets no native click while the first holds a pedal or the yoke.
-for (const group of ["#flight-rate", "#steering", "#interact"]) {
+for (const group of ["#flight-rate", "#steering", "#interact", "#greet"]) {
   $(group).onpointerdown = (event) => {
     if (group === "#interact" && !state?.watercraft) return;
     if (event.pointerType === "touch" && !event.isPrimary) event.target.closest("button")?.click();
@@ -181,7 +181,7 @@ function onState(next) {
       "#help",
       sailing ? "Steer with the wheel or Tilt. Tap Cruise to hold power. Hold Brake to reverse. When docked, tap Ashore or choose Sail back here." : {
         drive: "Drag the wheel sideways or hold your phone steady and tap Tilt to steer. Hold Brake to reverse. Hold Handbrake to slide.",
-        walk: "Use both sticks together to move and look. Stand beside the car to get in.",
+        walk: "Push the left stick forward and hold Run to speed up. Use the right stick to look around. Tap Say hello near a pedestrian or Get in beside the car.",
         fly: "Slide the throttle up for takeoff. Pull the stick down to climb. Use + and − to change flight time and tap the multiplier for 1×. Hold Brake on final approach through touchdown.",
       }[mode],
     );
@@ -195,6 +195,7 @@ function onState(next) {
   if (menu) setText("#selected", menu);
   else if (state?.menu) $("#mac-menu").close();
   state = next;
+  if (mode === "walk") $("#greet").toggleAttribute("hidden", !state.greet);
   const speed = Math.round(state.speed);
   const heading = String(Math.round(state.heading) % 360).padStart(3, "0") + "°";
   setText(
@@ -328,8 +329,8 @@ for (const id of ["#gas", "#reverse"]) {
   });
 }
 hold("#rear-view", (event) => (controls.rear = !!event));
-hold("#handbrake", (event) => (controls.brake = !!event));
-hold("#landing-brake", (event) => (controls.brake = !!event));
+for (const id of ["#handbrake", "#landing-brake", "#run"])
+  hold(id, (event) => (controls.brake = !!event));
 hold("#lever", (event) => {
   if (!event) {
     controls.throttle = null;

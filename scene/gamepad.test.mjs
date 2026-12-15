@@ -60,6 +60,25 @@ test("walking uses stick up to advance, flying uses pull back to climb and trigg
   expect(sample("fly").y).toBe(-1);
 });
 
+test("hold A to run and tap X to greet only while someone is in reach", () => {
+  const { pad, sample } = setup();
+  pad.axes[1] = -1;
+  pad.buttons[0].pressed = true;
+  pad.buttons[2].pressed = true;
+  expect(sample("walk", true, true)).toMatchObject({ y: 1, brake: true, action: "greet" });
+  expect(sample("walk")).toMatchObject({ brake: true, action: undefined });
+  pad.buttons[2].pressed = false;
+  sample("walk");
+  pad.buttons[2].pressed = true;
+  expect(sample("walk").action).toBe("tower");
+  expect(sample("walk", false, true)).toMatchObject({ y: 0, brake: false, action: undefined });
+  expect(sample("walk", true, true)).toMatchObject({ y: 0, brake: false, action: undefined });
+  pad.buttons[2].pressed = false;
+  sample("drive");
+  pad.buttons[2].pressed = true;
+  expect(sample("drive", true, true)).toMatchObject({ brake: false, action: "tower" });
+});
+
 test("menus capture d-pad, stick, select and back without driving or leaking a button on exit", () => {
   const { pad, sample } = setup();
   pad.axes = [1, -0.8, 1, 1];

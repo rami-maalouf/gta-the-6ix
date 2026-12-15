@@ -209,6 +209,21 @@ try {
   await shot("walk");
   const move = await center("#stick");
   const look = await center("#look", 2);
+  const run = await center("#run", 2);
+  const forward = { ...move, y: move.y - 60 };
+  assert(await page.isHidden("#greet"));
+  await touch("touchStart", move);
+  await touch("touchMove", forward);
+  await touch("touchStart", forward, run);
+  await eventually(() => frames.at(-1).y > 0.8 && frames.at(-1).brake);
+  send("walk", { greet: true });
+  await page.getByRole("button", { name: "Say hello" }).waitFor();
+  await shot("run");
+  await touch("touchCancel");
+  await eventually(() => frames.at(-1).y === 0 && !frames.at(-1).brake);
+  await action("#greet", "greet");
+  send("walk", { greet: false });
+  await page.locator("#greet").waitFor({ state: "hidden" });
   await touch("touchStart", move, look);
   await touch("touchMove", { ...move, y: move.y - 50 }, { ...look, x: look.x - 48, y: look.y + 40 });
   await eventually(() => frames.at(-1).y > 0.5 && frames.at(-1).lookX < -0.3 && frames.at(-1).lookY > 0.3);
@@ -290,7 +305,7 @@ try {
       () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
     );
     for (const name of ["drive", "fly", "walk"]) {
-      send(name, { flightRate: 20 });
+      send(name, { flightRate: 20, greet: name === "walk" });
       await mode(name);
       const overflow = await page.evaluate(() =>
         Array.from(document.querySelectorAll("#panel button, .pad")).some((el) => {
@@ -322,7 +337,7 @@ try {
   await page.getByText("Connect to Mac").waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    "Phone controller passed pairing, multitouch, tilt, menus, flight, viewport and disconnect checks.",
+    "Phone controller passed pairing, multitouch, tilt, running, greeting, menus, flight, viewport and disconnect checks.",
   );
 } finally {
   host?.close();

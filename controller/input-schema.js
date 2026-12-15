@@ -2,6 +2,7 @@ const axes = ["x", "y", "pitch", "lookX", "lookY"];
 const keys = new Set([...axes, "brake", "rear", "throttle", "action"]);
 const actions = new Set([
   "interact",
+  "greet",
   "plane",
   "bishop",
   "pearson",

@@ -9,6 +9,7 @@ const common = {
   right: "pearson",
 };
 const street = { ...common, b: "plane", y: "interact", menu: "events", ls: "transit" };
+const greeting = { ...street, x: "greet" };
 const flight = { ...common, a: "gear", y: "plane", up: "approach", menu: "faster", ls: "normal" };
 const menu = {
   a: "select",
@@ -72,7 +73,7 @@ export function createGamepad(read = () => navigator.getGamepads?.()) {
   const previous = {};
   const blocked = new Set();
 
-  function sample(mode, enabled = true) {
+  function sample(mode, enabled = true, canGreet = false) {
     let pads;
     try {
       pads = read();
@@ -91,7 +92,7 @@ export function createGamepad(read = () => navigator.getGamepads?.()) {
     const input = snapshot(pad, previous);
     const flying = mode === "fly";
     const navigating = mode === "menu";
-    const actions = navigating ? menu : flying ? flight : street;
+    const actions = navigating ? menu : flying ? flight : mode === "walk" && canGreet ? greeting : street;
     let action;
     for (const key in input) {
       const value = input[key];
@@ -116,7 +117,7 @@ export function createGamepad(read = () => navigator.getGamepads?.()) {
       pitch: flying ? input.vertical : 0,
       lookX: navigating ? 0 : input.lookX,
       lookY: navigating ? 0 : input.lookY,
-      brake: !!(flying ? input.b : mode === "drive" && input.a),
+      brake: !navigating && !!(flying ? input.b : input.a),
       rear: !navigating && !!input.lb,
       throttle: null,
       action,
