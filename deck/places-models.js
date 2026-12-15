@@ -1,6 +1,7 @@
 import * as T from "./three.js";
 import { canvasMap, randomStream } from "./surfaces.js";
 import { plantTrees } from "./trees.js";
+import { streetClearance } from "./spatial.js";
 
 const sides = [-1, 1];
 const parked = [
@@ -424,7 +425,27 @@ function harbour(parts, maps) {
   return { trees, ferry };
 }
 
-export function buildPlace(room, cars, maps, site) {
+function roomCamera(room, origin) {
+  const outlines = [], obstacles = [];
+  if (room === "garage") {
+    outlines.push([[-16, -21], [16, -21], [16, 21], [-16, 21]]);
+    for (const side of sides) for (const z of bays) obstacles.push([side * 8, z, 0.55]);
+  } else if (room === "lobby") {
+    outlines.push([[-8, -6.6], [8, -6.6], [8, 6.6], [-8, 6.6]]);
+  } else if (room === "roof") {
+    // the camera can look over the glass railing but must stay in front of the lift.
+    outlines.push([[-2.25, 9.8], [2.25, 9.8], [2.25, 11.8], [-2.25, 11.8]]);
+  } else {
+    for (const side of sides) {
+      obstacles.push([side * 5, -22, 0.19]);
+      for (let i = 0; i < 8; i++) obstacles.push([side * 7, -17 + i * 7.5, 0.29]);
+    }
+  }
+  const sweep = streetClearance({ buildings: outlines, obstacles });
+  return (x, z, dx, dz, reach) => sweep(x - origin, z, dx, dz, reach);
+}
+
+export function buildPlace(room, cars, maps, site, origin) {
   const group = new T.Object3D();
   group.name = room;
   const parts = kit(group, maps);
@@ -434,5 +455,5 @@ export function buildPlace(room, cars, maps, site) {
   if (room === "roof") terrace(parts, site);
   if (room === "island") extra = harbour(parts, maps);
   parts.finish();
-  return { group, ...extra };
+  return { group, cameraClearance: roomCamera(room, origin), ...extra };
 }

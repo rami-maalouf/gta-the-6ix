@@ -67,7 +67,12 @@ function mount(world) {
       <canvas aria-hidden="true"></canvas>
       <span class="map-footer"><span class="street"></span><span class="pin-help">Drag to pan · Tap a road or event</span><span class="map-control">M</span></span>
     </button>
-    <div class="road-help"><span><b>W S</b> <span class="forward">Drive</span></span><span><b>A D</b> <span class="turn">Steer</span></span><span class="drift"><b>Space</b> Handbrake</span><span class="drift"><b>Q</b> Look back</span><span>Drag to look</span></div>
+    <div class="road-help">
+      <span><b>W S</b> <span class="forward">Drive</span></span>
+      <span><b>A D</b> <span class="turn">Steer</span></span>
+      <span class="drift"><b>Space</b> Handbrake</span><span class="drift"><b>Q</b> Look back</span>
+      <span class="foot"><b>Shift</b> Run</span><span class="foot"><b>Q</b> Say hello</span><span>Drag to look</span>
+    </div>
     <div class="tach" aria-hidden="true"><b>1</b><i></i></div>
     <div class="notice" role="status"></div>
     <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
@@ -84,7 +89,7 @@ function mount(world) {
   const sound = createAudio(el(".sound"), signal);
   let walkers, wildlife, raccoons, transit, weather, places, garage, regional;
   let initialTrip, pendingArrival, online;
-  let boat, launch;
+  let boat, launch, foot, startWalking;
   let renderer, rig, drag, frame, timer, lighting, drawMap, bounds, trees, races, props, parking, parked, stream;
   let broken = "",
     lastBroken,
@@ -189,6 +194,12 @@ function mount(world) {
 
     const dt = lastTime ? Math.min(0.05, Math.max(0, (now - lastTime) / 1000)) : 1 / 60;
     lastTime = now;
+    if (pose.walking && !boat && !flight && !transit.active && !races.replay.active) {
+      foot ??= startWalking();
+    } else if (foot) {
+      foot.dispose();
+      foot = null;
+    }
     if (boat) {
       online?.(null, timestamp);
       boat.draw(dt, clock.update(now), pose, broken);
@@ -216,7 +227,7 @@ function mount(world) {
     if (flight && !airRig) airRig = createAircraft(scene, camera, view);
     rig = flight ? airRig : roadRig;
     const hour = replay?.hour ?? clock.update(now);
-    if (places?.update(driver, dt, hour, flight || transit.active || replay, renderer)) {
+    if (places?.update(driver, dt, hour, flight || transit.active || replay, renderer, foot)) {
       schedule();
       return;
     }
@@ -227,7 +238,7 @@ function mount(world) {
       airfield(flight, dt, hour);
       airTraffic(flight, dt, liveAir(flight, dt, conditions.planes));
     }
-    const animating = !transit.active && rig.update(subject, dt);
+    const animating = !transit.active && rig.update(subject, dt, foot ? walkers.greeting : null);
     if (flight) sound.flightView(rig.cabinView);
     if (view.dataset.camera !== rig.mode) {
       view.dataset.camera = rig.mode;
@@ -235,7 +246,7 @@ function mount(world) {
         el(".camera span"),
         rig.mode === "driver" && (flight || !pose.walking)
           ? "Cockpit"
-          : { chase: "Chase", driver: "Driver", cinematic: "Cinema", window: "Window", free: "Free look" }[rig.mode] ||
+          : { chase: "Chase", driver: "Driver", follow: "Follow", eyes: "First person", cinematic: "Cinema", window: "Window", free: "Free look" }[rig.mode] ||
               "Camera",
       );
     }
@@ -269,6 +280,10 @@ function mount(world) {
       walkers,
       races.closedRoad,
     );
+    if (foot) {
+      const available = !races.open && !races.closedRoad && map.ariaExpanded !== "true" && el(".time-panel").hidden;
+      foot.update(driver, dt, hour, roadRig.showPlayer, available);
+    }
     const darkness = lighting.update(eye, hour, flight, damage);
     const animals = wildlife?.update(
       eye, dt, darkness, fleet, walkers.people, flight || replay || races.closedRoad || driver.room,
@@ -332,6 +347,12 @@ function mount(world) {
     renderer.setSize(w, h, false);
     schedule();
   }
+  function walkingControls(walking) {
+    world.dataset.walking = String(walking);
+    world.querySelector('[data-testid="brake"]')?.setAttribute("aria-label", walking ? "Run" : "Brake");
+    label(el(".forward"), walking ? "Walk" : "Drive");
+    label(el(".turn"), walking ? "Turn" : "Steer");
+  }
   function readFlight() {
     const raw = world.querySelector("[data-testid=flight]")?.textContent || "";
     if (!ready || raw === lastFlight) return false;
@@ -342,7 +363,7 @@ function mount(world) {
     if (Boolean(previous) !== Boolean(flight)) {
       drag = null;
       world.dataset.flight = String(Boolean(flight));
-      world.dataset.walking = String(!flight && pose.walking);
+      walkingControls(!flight && pose.walking);
       renderer.shadowMap.needsUpdate = true;
       clock.close();
       if (map.ariaExpanded === "true") toggleMap();
@@ -434,11 +455,7 @@ function mount(world) {
     const [carriageway, roadY, roadPitch] = highway ? highway.split(",").map(Number) : [];
     if (!place.regional && carriageway && !pose?.carriageway && races) races.navigate(null, "");
     const walking = Boolean(onFoot);
-    if (pose?.walking !== walking) {
-      world.dataset.walking = String(walking);
-      label(el(".forward"), walking ? "Walk" : "Drive");
-      label(el(".turn"), walking ? "Turn" : "Steer");
-    }
+    if (pose?.walking !== walking) walkingControls(!flight && walking);
     const goal = pendingArrival?.visit ?? pendingArrival;
     if (
       pendingArrival &&
@@ -535,7 +552,13 @@ function mount(world) {
     "click",
     () => {
       if (boat) return boat.camera();
-      if (!rig || (!flight && pose?.walking)) return;
+      if (!rig) return;
+      if (!flight && pose?.walking) {
+        roadRig.toggleWalkView();
+        focus();
+        schedule();
+        return;
+      }
       const next = { chase: "driver", driver: "cinematic", cinematic: flight ? "window" : "chase", window: "chase" };
       setMode(next[rig.mode] || driveMode);
     },
@@ -637,7 +660,8 @@ function mount(world) {
         setMode(rig.mode === "driver" ? "chase" : "driver");
       }
       if (e.code === "KeyC") el(".camera").click();
-      if (e.code === "KeyQ" && rig.rearView(true)) schedule();
+      if (e.code === "KeyQ" && foot) foot.greet();
+      else if (e.code === "KeyQ" && rig.rearView(true)) schedule();
       if (e.code === "KeyM") toggleMap();
       if (
         [
@@ -723,6 +747,7 @@ function mount(world) {
   size.observe(view);
 
   function dispose() {
+    foot?.dispose();
     boat?.dispose();
     regional?.dispose();
     roadRig?.dispose();
@@ -1007,6 +1032,18 @@ function mount(world) {
       scene, district, renderer, crowdActivity(activity.sites), footways,
       streetClearance(district, { parking, radius: 0.28 }),
     );
+    // the player belongs to one walking session. an import may finish after re-entry.
+    let walking, pending;
+    startWalking = () => {
+      if (walking) return walking.createWalking({ scene, camera, world, view, district, parking, walkers, focus });
+      pending ??= import("./walking.js").then(module => {
+        walking = module;
+        if (!signal.aborted) schedule();
+      }).catch(error => {
+        console.error("Walking view unavailable", error);
+        if (!signal.aborted && pose.walking && !flight) roadRig.setMode("eyes");
+      });
+    };
     transit = cityTransit(view, scene, renderer, cars, district, transitAssets, {
       signals: props.signals,
       signal,

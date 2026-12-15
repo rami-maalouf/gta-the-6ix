@@ -458,3 +458,87 @@
     padding-block: 4px;
   }
 }
+
+/* the contact point follows the person's head. keep controls above the street. */
+.road-view .greeting {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 12px));
+  pointer-events: none;
+  text-align: center;
+  filter: drop-shadow(0 3px 8px #0714204d);
+}
+.road-view .greeting[hidden],
+.road-view .greeting [hidden],
+[data-clean] .greeting,
+[data-paused] .greeting {
+  display: none !important;
+}
+[data-testid="world"] .greeting .say-hello {
+  color: #092534;
+  font-weight: 650;
+  font-size: 14px;
+  padding: 0 14px !important;
+  gap: 9px;
+  height: 44px;
+  pointer-events: auto;
+  background: #86f5d8 !important;
+  border-radius: 15px;
+  white-space: nowrap;
+  position: relative;
+}
+.say-hello kbd {
+  font: 650 12px system-ui;
+  background: #092534;
+  padding: 3px 6px;
+  border-radius: 6px;
+  color: #86f5d8;
+}
+.say-hello::after,
+.greeting .reply::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--tip, 50%) - 6px);
+  bottom: -5px;
+  width: 12px;
+  height: 12px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.greeting .reply {
+  background: #f3fbfa;
+  color: #112837;
+  border-radius: 15px;
+  width: max-content;
+  max-width: min(260px, 67vw);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+  padding: 10px 15px 12px;
+  text-align: left;
+  text-wrap: balance;
+}
+.greeting .reply strong {
+  display: block;
+  font-size: 13px;
+  color: #11645d;
+  margin-bottom: 2px;
+}
+@media (pointer: coarse) {
+  .say-hello kbd { display: none; }
+}
+@media (max-width: 520px) and (orientation: portrait) {
+  [data-walking="true"] .road-view .atlas:not([aria-expanded="true"]) {
+    width: min(29vw, 124px);
+    height: 94px;
+    bottom: 105px;
+  }
+}
+@media (max-height: 480px) {
+  .greeting .reply {
+    font-size: 13px;
+    padding: 6px 10px;
+  }
+  .road-view:has(.greeting:not([hidden])) :is(.notice, .places) {
+    visibility: hidden;
+  }
+}

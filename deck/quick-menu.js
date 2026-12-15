@@ -111,7 +111,7 @@ export function quickMenu(world, view, { signal, focus, change, ready, online, d
     } else if (place.rail && !racing) item("transit", "Transit", ".transit", "B");
     if (!walking) item("radio", "Radio", ".fm-toggle", place.regional ? "Shift O" : "O");
     item("weather", "Time & weather", ".daylight");
-    if (!walking) item("camera", "Camera", ".camera", "C");
+    item("camera", "Camera", ".camera", "C");
     item("view", view.querySelector(".look").textContent, ".look", "T");
     item("controls", "Controllers", ".connect-pad", "K");
     item("pause", "Pause & help", ".pause-game", "Esc");

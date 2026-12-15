@@ -1,5 +1,5 @@
 import { place } from "./location.js";
-import { streetClearance } from "./spatial.js";
+import { streetClearance, surfaceHeight } from "./spatial.js";
 import { driverView } from "./mirrors.js";
 import { driverHood } from "./parking.js";
 import { createVehicle } from "./vehicle.js";
@@ -10,6 +10,7 @@ const damp = (from, to, rate, dt) => to + (from - to) * Math.exp(-rate * dt);
 
 export function createCameraRig(scene, camera, cars, district, parking, gt, renderer, view) {
   const clearance = streetClearance(district, { parking });
+  const ground = surfaceHeight(scene);
   const vehicle = createVehicle(scene, cars, camera, gt, { renderer });
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const cockpit = driverView(scene, camera, renderer, view);
@@ -29,7 +30,7 @@ export function createCameraRig(scene, camera, cars, district, parking, gt, rend
     height = 1.55,
     arm = 0,
     roll = 0;
-  let onFoot = false;
+  let onFoot = false, walkMode = "follow", showPlayer = false;
   let gear = 1,
     shift = 0;
   let glance, lastHeading, arrivalView;
@@ -59,6 +60,11 @@ export function createCameraRig(scene, camera, cars, district, parking, gt, rend
   function setMode(next) {
     arrivalView = null;
     rearView(false);
+    if (onFoot && ["driver", "chase", "cinematic"].includes(next)) next = walkMode;
+    if (next === "eyes" || next === "follow") {
+      walkMode = next;
+      pan = undefined;
+    }
     // never glide through the shell when entering or leaving the seat.
     if (next !== "free" && (next === "driver" || perspective === "driver")) pan = undefined;
     mode = next;
@@ -78,22 +84,77 @@ export function createCameraRig(scene, camera, cars, district, parking, gt, rend
   function drag(dx, dy) {
     if (mode !== "free" && mode !== "showroom") setMode("free");
     yaw = wrap(yaw + dx * 0.004);
-    pitch = clamp(pitch - dy * 0.004, -1.56, 1.56);
+    pitch = perspective === "follow"
+      ? clamp(pitch - dy * 0.004, -1.16, 0.24)
+      : clamp(pitch - dy * 0.004, -1.56, 1.56);
   }
 
-  function update(pose, elapsed) {
+  // orbit the upper body, leaving room to see a person just ahead of the player.
+  function followWalker(pose, dt, portrait, speaker) {
+    const { x, z, heading, speed, room } = pose;
+    const indoors = room === "garage" || room === "lobby";
+    const run = clamp((speed - 1.8) / 3.8, 0, 1);
+    if (mode !== "free") {
+      yaw = 0;
+      // ease to one side for a face-to-face greeting so both gestures stay visible.
+      if (speaker && !reducedMotion.matches && Math.abs(speed) < 0.25) {
+        const angle = wrap(Math.atan2(speaker.x - x, z - speaker.z) - heading);
+        if (Math.abs(angle) < 0.65) yaw = angle - (angle < -0.12 ? -0.65 : 0.65);
+      }
+      pitch = -0.165 - 0.043 * run;
+    }
+    const bearing = heading + yaw;
+    const aim = indoors ? Math.max(pitch, -0.51) : pitch;
+    const fov = 57 + portrait * 13 + (reducedMotion.matches ? 0 : 4 * run);
+    if (pan === undefined) {
+      pan = bearing;
+      tilt = aim;
+      camera.fov = fov;
+      arm = 5;
+    }
+    pan = bearing - damp(wrap(bearing - pan), 0, mode === "free" ? 24 : speaker ? 5 : 13, dt);
+    tilt = damp(tilt, aim, 16, dt);
+    const reach = (3.95 - 0.45 * portrait + 0.28 * run) * Math.cos(tilt);
+    const shoulder = 0.46 - 0.35 * portrait;
+    const dx = -Math.sin(pan) * reach + Math.cos(pan) * shoulder;
+    const dz = Math.cos(pan) * reach + Math.sin(pan) * shoulder;
+    const length = Math.hypot(dx, dz);
+    const sweep = pose.cameraClearance || clearance;
+    const safe = sweep(x, z, dx / length, dz / length, length);
+    arm = Math.min(safe, damp(arm, safe, 6, dt));
+    // if the player backs into a wall, cut inside the head without showing the skull.
+    showPlayer = arm > 1.15;
+    const fraction = showPlayer ? arm / length : 0;
+    const eye = showPlayer ? 1.36 - reach * fraction * Math.tan(tilt) : 1.68;
+    const close = clamp((3.3 - arm) / 2, 0, 1);
+    camera.fov = damp(camera.fov, fov + close * (21 - portrait * 10), 12, dt);
+    const floor = pose.roadY ?? ground(x, z);
+    height = Math.abs(floor - height) > 0.25 ? floor : damp(height, floor, 15, dt);
+    camera.position.set(x + dx * fraction, height + eye, z + dz * fraction);
+    camera.rotation.set(tilt - (showPlayer ? 0.22 * close : 0), -pan, 0, "YXZ");
+    camera.updateProjectionMatrix();
+    hood.visible = false;
+    vehicle.update(pose, dt, true);
+    return true;
+  }
+
+  function update(pose, elapsed, speaker) {
     const { x, z, heading, walking, speed, steering, slip, impact } = pose;
     const dt = clamp(elapsed, 0, 0.1);
     const pace = Math.abs(speed);
+    showPlayer = false;
     if (walking !== onFoot) {
       rearView(false);
       onFoot = walking;
-      if (walking) mode = perspective = "driver";
+      pan = undefined;
+      if (walking) mode = perspective = walkMode;
       else setMode(drivingMode);
     }
     if (mode === "intro" && pace > 0.01) setMode("chase");
-    if (arrivalView && (pace > 0.01 || Math.hypot(x - arrivalView.x, z - arrivalView.z) > 5))
+    if (arrivalView && (pace > 0.01 || Math.hypot(x - arrivalView.x, z - arrivalView.z) > 5)) {
       arrivalView = null;
+      pan = undefined;
+    }
     const intro = perspective === "intro",
       tower = perspective === "tower";
     inSeat = perspective === "driver" && !walking && !glance;
@@ -103,6 +164,7 @@ export function createCameraRig(scene, camera, cars, district, parking, gt, rend
     const chase = !walking && perspective === "chase";
     const cinematic = !walking && perspective === "cinematic";
     const portrait = clamp((1.14 - camera.aspect) / 0.7, 0, 1);
+    if (walking && perspective === "follow" && !arrivalView) return followWalker(pose, dt, portrait, speaker);
     const fast = walking ? 0 : Math.min(1, pace / 42);
     if (pose.gear > gear && gear > 0) shift = pose.throttle || 0;
     gear = pose.gear ?? 1;
@@ -274,6 +336,12 @@ export function createCameraRig(scene, camera, cars, district, parking, gt, rend
     update,
     get mode() {
       return mode;
+    },
+    get showPlayer() {
+      return showPlayer;
+    },
+    toggleWalkView() {
+      setMode(walkMode === "follow" ? "eyes" : "follow");
     },
   };
 }

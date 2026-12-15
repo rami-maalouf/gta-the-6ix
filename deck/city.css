@@ -108,8 +108,19 @@
   content: "Walk";
   font-size: 15px;
 }
+[data-walking="true"] [data-testid="brake"] {
+  font-size: 0 !important;
+}
+[data-walking="true"] [data-testid="brake"] > * {
+  display: none !important;
+}
+[data-walking="true"] [data-testid="brake"]::after {
+  content: "Run";
+  font-size: 15px;
+}
 [data-near="false"] [data-testid="interact"],
-[data-walking="true"] :is(.drift, .camera, [data-testid="brake"], [data-testid="dashboard"]) {
+[data-walking="true"] :is(.drift, [data-testid="dashboard"]),
+[data-testid="world"]:not([data-walking="true"]) .road-help .foot {
   display: none !important;
 }
 @media (hover: hover) {
@@ -371,9 +382,6 @@
   [data-testid="world"]:has(.atlas[aria-expanded="true"])
     :is([data-testid="drive"], [data-testid="brake"], [data-testid="dashboard"]) {
     visibility: hidden;
-  }
-  [data-walking="true"] .atlas:not([aria-expanded="true"]) {
-    bottom: 28px;
   }
 }
 @media (pointer: coarse) and (max-height: 520px) {
