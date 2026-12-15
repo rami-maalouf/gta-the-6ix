@@ -104,8 +104,9 @@ $("#mac-menu").oncancel = (event) => {
   send("back");
 };
 // a second thumb gets no native click while the first holds a pedal or the yoke.
-for (const group of ["#flight-rate", "#steering"]) {
+for (const group of ["#flight-rate", "#steering", "#interact"]) {
   $(group).onpointerdown = (event) => {
+    if (group === "#interact" && !state?.watercraft) return;
     if (event.pointerType === "touch" && !event.isPrimary) event.target.closest("button")?.click();
   };
 }
@@ -136,21 +137,49 @@ function power(fraction) {
   setText("#power", percent + "%");
 }
 
+// the helm shares the drive wheel and pedals. change the displayed actions
+// when docking and restore the street controls even if the mode stays "drive".
+function helm(sailing, docked) {
+  const cruise = sailing && !docked;
+  $("#interact").dataset.action = cruise ? "events" : "interact";
+  $("#interact use").setAttribute("href", cruise ? "#icon-touch" : "#icon-door");
+  if (sailing) setText("#interact span", cruise ? "Cruise" : "Ashore");
+  if (!cruise) $("#interact").removeAttribute("aria-pressed");
+  $(".plane-switch.street").lastChild.textContent = sailing ? "Street" : "Fly";
+  $(".plane-switch.street use").setAttribute("href", sailing ? "#icon-car" : "#icon-plane");
+  $("#handbrake").lastChild.textContent = sailing ? "Stop" : "Handbrake";
+  $("#gas").lastChild.textContent = sailing ? "Power" : "Gas";
+  for (const name of ["bishop", "pearson", "map"])
+    $('[data-action="' + name + '"]').hidden = sailing;
+  $('#settings [data-action="events"]').hidden = sailing;
+  $('[data-action="tower"]').hidden = cruise;
+  setText('[data-action="tower"] .street', sailing ? "Sail back" : "Tower view");
+  setText('#settings [data-action="reset"]', sailing ? "Reset at dock" : "Restart");
+}
+
 function onState(next) {
   if (!connected) return;
   const { mode, menu } = next;
-  if (state?.mode !== mode) {
+  const sailing = !!next.watercraft;
+  const changed = state?.mode !== mode || state?.watercraft !== next.watercraft;
+  if (changed || (sailing && state.near !== next.near)) {
     stopInput();
+    helm(sailing, next.near);
+  }
+  if (changed) {
+    if (state?.watercraft !== next.watercraft) {
+      for (const img of document.images) img.hidden = true;
+    }
     $("#pair").hidden = true;
     $("#panel").hidden = false;
     document.body.dataset.mode = mode;
     document.body.dataset.flight = next.flightEnabled;
     document.body.dataset.rail = next.railEnabled;
-    setText("#interact span", mode === "walk" ? "Get in" : "Get out");
+    if (!sailing) setText("#interact span", mode === "walk" ? "Get in" : "Get out");
     showSteeringMode();
     setText(
       "#help",
-      {
+      sailing ? "Steer with the wheel or Tilt. Tap Cruise to hold power. Hold Brake to reverse. When docked, tap Ashore or choose Sail back here." : {
         drive: "Drag the wheel sideways or hold your phone steady and tap Tilt to steer. Hold Brake to reverse. Hold Handbrake to slide.",
         walk: "Use both sticks together to move and look. Stand beside the car to get in.",
         fly: "Slide the throttle up for takeoff. Pull the stick down to climb. Use + and − to change flight time and tap the multiplier for 1×. Hold Brake on final approach through touchdown.",
@@ -170,7 +199,8 @@ function onState(next) {
   const heading = String(Math.round(state.heading) % 360).padStart(3, "0") + "°";
   setText(
     "#mode",
-    mode === "fly" ? state.aircraft + " · " + state.airport : mode === "walk" ? "On foot" : "Driving",
+    sailing ? (state.near ? "Docked" : "At the helm") :
+      mode === "fly" ? state.aircraft + " · " + state.airport : mode === "walk" ? "On foot" : "Driving",
   );
   setText("#place", state.crashed ? "Flight ended" : state.location || "Connected");
   setText("#hud", state.hud ? "Hide Mac HUD" : "Show Mac HUD");
@@ -186,9 +216,10 @@ function onState(next) {
   }
   if (mode === "drive") {
     setText("#speed", speed);
-    setText("#drive-gear", state.gear === "R" ? "R" : "D" + state.gear);
-    setText("#rpm", Math.round(state.RPM / 10) * 10 + " RPM");
-    $("#rev").style.strokeDashoffset = 100 - 100 * clamp(state.RPM / 7400, 0);
+    setText("#drive-gear", sailing || state.gear === "R" ? state.gear : "D" + state.gear);
+    setText("#rpm", sailing ? Math.round(state.throttle * 100) + "% power" : Math.round(state.RPM / 10) * 10 + " RPM");
+    $("#rev").style.strokeDashoffset = 100 - 100 * clamp(sailing ? state.throttle : state.RPM / 7400, 0);
+    if (sailing && !state.near) $("#interact").ariaPressed = String(state.cruise);
   } else if (mode === "fly") {
     setText("#heading", heading);
     setText("#climb", (state.verticalSpeed > 0.05 ? "+" : "") + state.verticalSpeed.toFixed(1) + " m/s");

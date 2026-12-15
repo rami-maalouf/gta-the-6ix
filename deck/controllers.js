@@ -21,17 +21,25 @@ const keys = {
   transit: "KeyB",
 };
 
-function snapshot(pose, flight, mode, world, view) {
-  const p = flight || pose;
+function snapshot(pose, flight, boat, mode, world, view) {
+  const p = boat?.pose || flight || pose;
   return {
     mode,
     x: p.x,
     z: p.z,
     speed: Math.abs(p.speed) * 3.6,
-    gear: pose.gear < 0 ? "R" : String(pose.gear),
-    RPM: pose.rpm,
-    near: world.dataset.near === "true",
-    location: view.querySelector(".street").textContent,
+    ...(boat ? {
+      watercraft: p.kind,
+      gear: p.speed < -0.14 ? "R" : p.speed > 0.14 ? "F" : "N",
+      cruise: p.cruise,
+      near: p.docked,
+      location: boat.name,
+    } : {
+      gear: pose.gear < 0 ? "R" : String(pose.gear),
+      RPM: pose.rpm,
+      near: world.dataset.near === "true",
+      location: view.querySelector(".street").textContent,
+    }),
     heading: ((((p.heading * 180) / Math.PI + 90) % 360) + 360) % 360,
     altitude: flight?.y || 0,
     flightRate: flight?.rate ?? 1,
@@ -46,7 +54,7 @@ function snapshot(pose, flight, mode, world, view) {
     aircraft: flight?.airline.model ?? "",
     airport: world.dataset.airport || (flight?.runway >= 2 ? "YYZ" : "YTZ"),
     flightEnabled: place.flight,
-    railEnabled: Boolean(place.rail || place.regional),
+    railEnabled: !boat && Boolean(place.rail || place.regional),
     hud: !world.hasAttribute("data-clean"),
   };
 }
@@ -54,14 +62,15 @@ function snapshot(pose, flight, mode, world, view) {
 // use the same route, chart and event markers as the main display. encode
 // on a separate cadence so telemetry never waits for the image.
 function phoneChart(view) {
-  const source = view.querySelector(".atlas canvas");
+  const atlas = view.querySelector(".atlas canvas");
   const thumbnail = document.createElement("canvas");
   const context = thumbnail.getContext("2d");
   let last = -Infinity,
     busy = false,
     next;
-  return (now) => {
-    if (now - last >= 800 && !busy && source.width && source.height) {
+  return (now, sailing) => {
+    const source = sailing ? view.querySelector(".harbour-chart canvas") : atlas;
+    if (now - last >= 800 && !busy && source?.width && source.height) {
       last = now;
       busy = true;
       thumbnail.width = 360;
@@ -75,7 +84,7 @@ function phoneChart(view) {
           }
           const reader = new FileReader();
           reader.onloadend = () => {
-            next = reader.result;
+            next = { sailing, image: reader.result };
             busy = false;
           };
           reader.readAsDataURL(blob);
@@ -84,7 +93,7 @@ function phoneChart(view) {
         0.8,
       );
     }
-    const result = next;
+    const result = next?.sailing === sailing ? next.image : undefined;
     next = undefined;
     return result;
   };
@@ -188,6 +197,7 @@ export function controllers(world, view, { signal, focus, read, move, glance, ac
   }
   function clear() {
     phone = null;
+    read().boat?.pad(0, 0, false);
     apply("", false);
     world.removeAttribute("data-clean");
     view.querySelector("[data-pad-focus]")?.removeAttribute("data-pad-focus");
@@ -201,7 +211,15 @@ export function controllers(world, view, { signal, focus, read, move, glance, ac
       menu(action);
       return;
     }
-    if (action === "reset" && !read().flight) {
+    const { boat, flight } = read();
+    if (boat) {
+      // keep cruise and sail back distinct if a phone tap arrives just after docking.
+      if (action === "tower" && boat.pose.docked) return view.querySelector(".roundtrip").click();
+      const code = { reset: "KeyX", camera: "KeyC", plane: "KeyU", interact: "KeyE", events: "KeyR" }[action];
+      if (code) tapKey(world, code);
+      return;
+    }
+    if (action === "reset" && !flight) {
       world.querySelector("[data-testid=restart]").click();
       return;
     }
@@ -211,9 +229,9 @@ export function controllers(world, view, { signal, focus, read, move, glance, ac
   function tick(now) {
     if (signal.aborted) return;
     frameId = requestAnimationFrame(tick);
-    const { pose, flight } = read();
+    const { pose, flight, boat } = read();
     if (!pose) return;
-    const mode = flight ? "fly" : pose.walking ? "walk" : "drive";
+    const mode = flight ? "fly" : boat || !pose.walking ? "drive" : "walk";
     const active = enabled();
     menuLabel = (padName || panel.connected) && active ? menu() : null;
     const padFrame = pad.sample(menuLabel ? "menu" : mode, active);
@@ -231,7 +249,10 @@ export function controllers(world, view, { signal, focus, read, move, glance, ac
     const dt = Math.min(0.05, Math.max(0, (now - lastDraw) / 1000)) || 0;
     lastDraw = now;
     if (now - lastInput > 350 || !active) phone = null;
-    if (padFrame?.action && active) act(padFrame.action);
+    if (padFrame?.action && active) {
+      act(padFrame.action);
+      if (boat && !read().boat) return;
+    }
     if (active && !menuLabel && (padFrame || phone)) {
       const x = phone?.x || padFrame?.x || 0;
       const y = phone?.y || padFrame?.y || 0;
@@ -239,18 +260,22 @@ export function controllers(world, view, { signal, focus, read, move, glance, ac
       const brake = !!(phone?.brake || padFrame?.brake);
       const throttle = flight ? phone?.throttle : null;
       const input =
-        x || y || pitch || brake || throttle != null
+        !boat && (x || y || pitch || brake || throttle != null)
           ? [x.toFixed(3), y.toFixed(3), pitch.toFixed(3), +brake, throttle?.toFixed(3)].join(",")
           : "";
+      if (boat) boat.pad(x, y, brake);
       apply(input, !!(phone?.rear || padFrame?.rear));
       const dx = phone?.lookX || padFrame?.lookX || 0;
       const dy = phone?.lookY || padFrame?.lookY || 0;
       if (dx || dy) move(dx * dt * 680, dy * dt * 480);
-    } else apply("", false);
+    } else {
+      boat?.pad(0, 0, false);
+      apply("", false);
+    }
     if (panel.connected && now - lastSend >= 50) {
       lastSend = now;
-      const state = snapshot(pose, flight, mode, world, view);
-      state.map = chart(now);
+      const state = snapshot(pose, flight, boat, mode, world, view);
+      state.map = chart(now, !!boat);
       state.menu = world.hasAttribute("data-paused") ? "Paused" : menuLabel;
       panel.send(state);
     }
