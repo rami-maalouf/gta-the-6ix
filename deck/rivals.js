@@ -215,10 +215,10 @@ export function createRivals(scene, car, district, parking) {
     replay(shot, elapsed) {
       for (const [i, car] of shot.rivals.entries()) models[i].drive(car, Math.min(0.08, elapsed), shot.pose);
     },
-    start(course, tier = tierFor(course)) {
+    start(course, tier = tierFor(course), selection = {}) {
       clear();
       models ??= labels(drivers.map((driver, i) => model(scene, car, driver, i)));
-      field = rivalField(course, district, parking, tier);
+      field = rivalField(course, district, parking, tier, selection);
       return field.state;
     },
     update(pose, elapsedTicks, along, phase, weather) {

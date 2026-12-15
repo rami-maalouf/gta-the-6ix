@@ -225,7 +225,7 @@ export function createRaces(view, scene, car, district, controls) {
     route = course.route;
     along = off = oldPassed = lastTick = 0;
     gridTime = controls.gameTime();
-    if (course.type === "race") rivals.start(course, tiers[tier]);
+    if (course.type === "race") rivals.start(course, tiers[tier], { vehicle: userPose?.vehicle, track: userPose?.track });
     controls.grid(course.grid);
     controls.schedule();
   }
