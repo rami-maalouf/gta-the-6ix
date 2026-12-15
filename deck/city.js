@@ -270,7 +270,7 @@ function mount(world) {
       if (view.dataset.raccoons !== String(animals.length)) view.dataset.raccoons = String(animals.length);
     }
     regional?.light(camera, hour, flight);
-    const precipitation = weather.update(camera, dt, sky, hour, flight, eye);
+    const precipitation = weather.update(camera, dt, sky, hour, flight, eye, conditions.wind);
     if (!flight) {
       const inside = rig.mode === "driver" && !driver.walking && !transit.active;
       sound.street(eye, fleet, walkers.people, camera, sky, hour, inside);

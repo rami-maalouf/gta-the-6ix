@@ -227,6 +227,8 @@ These are local tours. Starting one ends an active race. **Street** or **Esc** r
 
 ## Flying
 
+Choose **Overcast**, **Rain** or **Snow** in the clock menu and climb through the clouds into sunlight. Rain and snow thin out on the climb and return on descent. The game keeps the original sky while driving, in clear weather and on devices that are already dropping frames. Phones use a smaller cloud image and can fall back to the original weather during flight.
+
 The game recreates the Toronto end of four scheduled Montréal services. It uses example aircraft assignments, which can vary by date. Departures begin on the runway. Choose **Land** to join an inbound service on final approach. The other planes are simulated locally by default. Montréal is outside the playable area.
 
 **Live aircraft** in the clock menu shows up to four nearby commercial aircraft during flight. The SSD launcher starts a local relay on port 8766. For development on port 8765, run `bun scene/air-feed.mjs` in a second terminal. The relay fetches [adsb.lol data](https://www.adsb.lol/docs/open-data/free-adsb-api) on demand at most once every 45 seconds and backs off on rate limits. Positions are estimated between observations and the two models represent aircraft types. The game uses simulated movements if the feed is unavailable, too old or has no eligible flights nearby. Aircraft data is provided under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Both live settings start off and are remembered by this browser.

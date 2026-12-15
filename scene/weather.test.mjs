@@ -193,3 +193,74 @@ test("changing weather respects the clock's lighting, composes with streetlamps 
     street.geometry.dispose();
   });
 });
+
+test("a climb clears precipitation without drying the roads and descending restores the storm", async () => {
+  const scene = new T.Scene();
+  const sun = new T.DirectionalLight(0xffffff, 4);
+  const sky = new T.Mesh(new T.BoxGeometry(), new T.ShaderMaterial({
+    uniforms: { daylight: { value: 1 }, twilight: { value: 0 } },
+  }));
+  sky.name = place.key + "-sky";
+  scene.add(sun, new T.HemisphereLight(), sky);
+  scene.fog = new T.FogExp2(0xc5d7e8, 0.00018);
+  const camera = new T.PerspectiveCamera();
+  let target = null, draws = 0, weather;
+  const renderer = {
+    isWebGLRenderer: true,
+    domElement: { clientWidth: 390, width: 390, height: 844 },
+    getRenderTarget: () => target,
+    setRenderTarget: t => { target = t; },
+    compile() {},
+    render() { draws++; },
+  };
+  withCanvas(() => { weather = createWeather(scene, renderer, { roads: [] }); });
+  const rain = scene.getObjectByName("precipitation");
+  const frame = (y, kind = "rain") => {
+    camera.position.y = y;
+    weather.update(camera, 1 / 60, kind, 14, { x: 0, y, z: 0 }, null);
+  };
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = () => {
+    requests++;
+    return Promise.resolve(new Response(Bun.file(new URL("../deck/materials/flight-clouds.bin.gz", import.meta.url))));
+  };
+  try {
+    for (let i = 0; i < 60; i++) frame(400, "clear");
+    expect(requests).toBe(0);
+    frame(0);
+    const wet = sun.intensity;
+    const count = rain.count;
+    for (let i = 0; i < 100 && !scene.getObjectByName("flight-clouds"); i++) {
+      for (let j = 0; j < 10; j++) frame(0);
+      await Bun.sleep(1);
+    }
+    const clouds = scene.getObjectByName("flight-clouds");
+    expect(clouds).toBeDefined();
+    expect(requests).toBe(1);
+    expect(draws).toBe(0);
+    for (let i = 0; i < 60; i++) frame(420);
+    expect(clouds.visible).toBe(true);
+    expect(target).toBeNull();
+    expect(rain.visible).toBe(false);
+    expect(rain.material.uniforms.rain.value).toBe(1);
+    expect(sun.intensity).toBe(4);
+    frame(285);
+    expect(rain.count).toBeGreaterThan(0);
+    expect(rain.count).toBeLessThan(count);
+    frame(50);
+    expect(clouds.visible).toBe(false);
+    expect(sun.intensity).toBe(wet);
+    expect(rain.count).toBe(count);
+    let disposed = false;
+    clouds.material.addEventListener("dispose", () => { disposed = true; });
+    weather.update(camera, 1 / 60, "rain", 14, null, null);
+    expect(disposed).toBe(true);
+    expect(scene.getObjectByName("flight-clouds")).toBeUndefined();
+  } finally {
+    globalThis.fetch = originalFetch;
+    weather.dispose();
+    sky.material.dispose();
+    sky.geometry.dispose();
+  }
+});

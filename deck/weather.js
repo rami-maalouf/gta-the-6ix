@@ -251,7 +251,8 @@ export function createWeather(scene, renderer, district) {
     cloudCover: { value: 0 },
     skyLight: { value: 1 },
   };
-  const particles = precipitation(compact ? 9000 : 16500, uniforms);
+  const particleCount = compact ? 9000 : 16500;
+  const particles = precipitation(particleCount, uniforms);
   scene.add(particles);
   const sun = scene.children.find((x) => x.isDirectionalLight);
   const ambient = scene.children.find((x) => x.isHemisphereLight);
@@ -288,7 +289,12 @@ export function createWeather(scene, renderer, district) {
     sun.intensity = clear.sun;
     scene.environmentIntensity = clear.environment;
   }
-  function update(camera, dt, kind, hour, flight, eye) {
+  let cloudSession, drawClouds;
+  function stopClouds() {
+    cloudSession?.abort();
+    cloudSession = drawClouds = undefined;
+  }
+  function update(camera, dt, kind, hour, flight, eye, wind) {
     if (flight && !airports) {
       scene.traverse(prepare);
       airports = true;
@@ -312,10 +318,21 @@ export function createWeather(scene, renderer, district) {
     const snow = kind === "snow",
       rain = kind === "rain";
     const cloudy = snow || rain || kind === "overcast";
-    particles.visible = snow || rain;
+    if (!flight || !cloudy) {
+      if (cloudSession) stopClouds();
+    } else if (!cloudSession && renderer.isWebGLRenderer && (navigator.deviceMemory ?? 8) > 2) {
+      cloudSession = new AbortController();
+      const { signal } = cloudSession;
+      import("./flight-clouds.js").then(({ createFlightClouds }) => {
+        if (!signal.aborted) drawClouds = createFlightClouds(scene, renderer, signal);
+      }).catch(() => { /* keep the original weather if the optional module is unavailable */ });
+    }
+    const above = drawClouds?.(camera, flight, dt, kind, wind) ?? 0;
+    particles.count = Math.round(particleCount * (1 - above));
+    particles.visible = (snow || rain) && particles.count > 0;
     uniforms.snow.value = +snow;
     uniforms.rain.value = +rain;
-    uniforms.cloudCover.value = cloudy ? (snow || rain ? 0.98 : 0.86) : 0;
+    uniforms.cloudCover.value = cloudy ? (snow || rain ? 0.98 : 0.86) * (1 - above) : 0;
     uniforms.skyLight.value = clear.day;
     if (!cloudy) {
       restore();
@@ -326,11 +343,19 @@ export function createWeather(scene, renderer, district) {
     ambient.intensity = clear.ambient + clear.day * (snow ? 0.88 : 0.61);
     sun.intensity = clear.sun * (snow ? 0.22 : rain ? 0.27 : 0.36);
     scene.environmentIntensity = clear.environment * (snow ? 1.28 : 0.96);
+    if (above > 0) {
+      scene.fog.color.lerp(clear.fog, above);
+      scene.fog.density += (clear.density - scene.fog.density) * above;
+      ambient.intensity += (clear.ambient - ambient.intensity) * above;
+      sun.intensity += (clear.sun - sun.intensity) * above;
+      scene.environmentIntensity += (clear.environment - scene.environmentIntensity) * above;
+    }
     if (particles.visible) uniforms.weatherTime.value += dt;
-    if (snow) tracks.update(camera, flight ? null : eye, dt);
+    if (snow && (!flight || flight.y < 80)) tracks.update(camera, flight ? null : eye, dt);
     return particles.visible;
   }
   function dispose() {
+    stopClouds();
     if (lastHour !== undefined) restore();
     for (const [material, hooks] of saved) {
       Object.assign(material, hooks);
