@@ -125,6 +125,7 @@ On small screens, open Menu for actions such as getting out, changing the camera
 | Space | Hold the handbrake. Steer while braking to slide. |
 | E | Get out below about 5 km/h. Get back in within 3.5 m of your car. |
 | F or Fly | Switch from driving or walking to Billy Bishop. F or Street brings you back. |
+| U / Shift+U | Launch a jet ski / take the helm of the Island ferry. Press U on the water to return to the street. |
 | W / S and A / D on foot | Walk forward or backward and turn. The gold dot marks the parked car. |
 | V or Garage | When stopped in free drive, choose a car, change its paint or repair damage. |
 | I | Switch between the driver's seat and chase view. |
@@ -188,6 +189,16 @@ Visit [Front Campus](https://playthe6ix.com/play/?start=uoft), [TMU’s Student 
 From the Bremner start, press **J** to drive into P1. Stop near the lifts, use **E** to get out, then press **J** for the lobby and **J** again for the sky terrace. You can also enter the lobby on foot from Bremner. Go back down and choose **P1** to find your car where you parked it. These are original interiors with separate entrances and level transitions.
 
 At Bay and Queens Quay, get out by the ferry terminal and press **J** for Centre Island. Walk to skip the crossing, or stay aboard for the skyline view. The walkable section covers the landing and a 130 by 76 metre stretch of promenade. **Return ferry** takes you back to the quay.
+
+### Steering across Toronto Harbour
+
+Open **Menu** in free drive or on foot. **Jet ski** starts off Centre Island facing the skyline. **Island ferry** puts you in command of the William Inglis at Jack Layton Ferry Terminal. Follow the green arrow to the orange dot on the chart, or explore the Inner Harbour between the yellow buoys.
+
+Use **W/S** for power and reverse, **A/D** to steer and **Space** to stop. On touchscreens, drag **Steer** up or down for power and sideways to turn. Turn on **Cruise** with **R** to hold power while you steer. Reverse or stop to cancel it. The ferry takes more room to turn and slows on approach. **C** cycles through chase, helm and side views. **X** resets at the departure dock.
+
+At the dock, choose **Sail back** for the return leg. At Centre Island you can also **Step ashore** to walk the promenade if you launched from street level. **Street** or **U** brings you back to your original car or walking position anytime on the water. On a gamepad, use Menu for cruise, X to sail back, Y to disembark and B to return to the street.
+
+### Driving the Gardiner
 
 Press **M** and choose **Gardiner E** or **Gardiner W** to start near an on-ramp. Hold **W** to climb from Lake Shore. The playable section runs about 2.1 km eastbound toward Jarvis and 2 km westbound toward Spadina. Each direction has one on-ramp and one off-ramp. The elevated roadway is for driving only. Traffic travels in both directions on the elevated Gardiner. Drivers make room when you overtake them, but contact with these cars does not push either vehicle.
 
@@ -365,6 +376,9 @@ bun scene/check-handling.mjs
 bun scene/check-garage.mjs
 bun scene/check-gardiner.mjs
 bun scene/check-places.mjs
+bun scene/check-watercraft.mjs
+# include a real-time ferry crossing, a walk ashore and the return to driving
+CROSSING=1 bun scene/check-watercraft.mjs
 bun controller/check.mjs
 # requires the toronto game and phone relay running through ./play
 bun scene/check-controllers.mjs
