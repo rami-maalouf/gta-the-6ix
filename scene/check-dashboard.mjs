@@ -133,8 +133,11 @@ async function check(browser, url, touch) {
     }
     await action("car");
     await page.locator('[data-walking="true"]').first().waitFor();
+    for (const [w, h] of sizes) errors.push(...await layout(page, w, h));
+    assert.deepEqual(errors, [], "walking controls in " + city + " " + errors.join(", "));
     await open();
     assert.equal(await item("garage").count(), 0);
+    assert(await item("camera").isVisible());
     await click(item("car"));
     await page.locator('[data-walking="true"]').first().waitFor({ state: "hidden" });
     await page.locator('.road-view[data-camera="chase"]').waitFor();

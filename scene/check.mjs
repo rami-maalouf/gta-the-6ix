@@ -313,12 +313,16 @@ try {
   await reset();
   await page.keyboard.press("e");
   await waitPose(page, 6, 1);
-  await camera(page, "driver");
+  await camera(page, "follow");
   await shot(page, "walk");
   await page.keyboard.down("w");
-  await page.waitForTimeout(1600);
-  await page.keyboard.up("w");
+  await waitPose(page, 7, 1.8);
+  await page.keyboard.down("Shift");
+  await waitPose(page, 7, 5.6);
   await page.waitForFunction(() => document.querySelector("[data-testid=world]").dataset.near === "false");
+  await page.keyboard.up("Shift");
+  await page.keyboard.up("w");
+  await waitPose(page, 7, 0);
   assert.equal(await page.getByTestId("interact").isVisible(), false);
   await shot(page, "parked");
   await page.keyboard.down("s");
@@ -354,12 +358,16 @@ try {
     );
   }
   const garage = phone.locator(".vehicle-choice");
+  async function phoneAction(item) {
+    await phone.locator(".quick-menu").tap();
+    await phone.locator('.city-menu [data-item="' + item + '"]').tap();
+  }
   const parking = phone.locator(".place-go");
   const event = phone.locator(".at-grid");
   await separated(parking, event);
   await separated(garage, phone.locator(".tach"));
   assert.ok(await phone.getByTestId("drive").isVisible());
-  await phone.locator(".look").tap();
+  await phoneAction("view");
   await phone.waitForTimeout(660);
   await shot(phone, "touchdrive");
   const stick = await phone.getByTestId("drive").boundingBox();
@@ -387,10 +395,11 @@ try {
   await touch("touchMove", 110, 280);
   await touch("touchEnd");
   await camera(phone, "free");
-  await phone.getByTestId("interact").tap();
+  await phoneAction("car");
   await waitPose(phone, 6, 1);
+  await camera(phone, "follow");
   await shot(phone, "touchwalk");
-  await phone.getByTestId("interact").tap();
+  await phoneAction("car");
   await waitPose(phone, 6, 0);
   await phone.setViewportSize({ width: 844, height: 390 });
   await camera(phone, "chase");
