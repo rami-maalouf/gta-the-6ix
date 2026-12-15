@@ -35,6 +35,8 @@ In the regional atlas, select a destination or drop a pin. **Route** gives turn 
 | San Francisco Embarcadero | Golden Gate Bridge, Oakland or Berkeley | BART, F line and cable car routes | SFO, OAK |
 | Downtown Calgary | Calgary Tower or Trans-Canada Highway | CTrain Red and Blue lines | YYC |
 
+In Calgary, press **O** and select **University of Calgary** to see the main campus. Choose **Drive here**, press **E** and hold **W** to cross Taylor Quad toward MacEwan Hall. Zoom in for individual buildings and paths. The Olympic Oval, Cascade Hall, University Station and Schulich School of Engineering also have their own starting points.
+
 In Calgary, drive south on Centre Street toward Calgary Tower. Stop at the starting garage and take the lift to The Bow’s terrace for a view of the skyline. In clear weather, press **O** and choose **Rockies · Trans-Canada Highway** or **Foothills · Highway 1A**. **Drive here** and **Fly over** both start facing the mountains. The [downtown survey](../calgary/README-sources.md) and [landmark meshes](../calgary/landmark-sources.md) cover the centre of a [49 km square region](../calgary/region/README-sources.md). The [mountain mesh](../calgary/region/terrain-sources.md) extends 180 km west of downtown as scenery. Distant peaks have extra vertical relief for the wide camera angle.
 
 Press **O** in San Francisco and choose **Golden Gate Bridge** for the drive north to Marin, or **Bay Bridge** for the lower deck toward Oakland. **Golden Gate south** and **Bay Bridge west** start on the return carriageways. Treasure Island and Yerba Buena Island have road access. The island menu offers flyovers of Alcatraz and Angel Island. See the [city survey](../sf/README-sources.md) and [regional sources](../sf/region/README-sources.md).
@@ -107,6 +109,8 @@ bun scene/editions/check.mjs sf
 bun scene/editions/check.mjs calgary
 bun scene/calgary/check-rockies.mjs
 bun scene/calgary/check-rockies.mjs --phone
+bun scene/calgary/check-campus.mjs
+bun scene/calgary/check-campus.mjs --phone
 bun scene/dubai/check-highways.mjs
 bun scene/sf/check-bridges.mjs
 bun scene/sf/check-hills.mjs

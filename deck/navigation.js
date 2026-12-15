@@ -29,7 +29,7 @@ function drivingSpan(speed) {
   return 180 + 480 * t * t * (3 - 2 * t);
 }
 
-export function navigation(button, district, region) {
+export function navigation(button, district) {
   const {
     roads,
     buildings,
@@ -526,7 +526,8 @@ export function navigation(button, district, region) {
     return { point: [x, z], name: "Waypoint" };
   };
   let chart;
-  draw.flight = (p) => {
+  draw.releaseChart = () => { chart = null; };
+  draw.flight = (p, region) => {
     const fromGround = Boolean(last);
     last = null;
     chart ??= flightChart(button, atlas, district.bounds, region);

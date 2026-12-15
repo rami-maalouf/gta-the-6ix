@@ -10,8 +10,8 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const pearsonTerminal = [-4500, 17752, 35];
-export function createAircraft(scene, camera, view) {
-  const airframe = makeAirframe(scene);
+export function createAircraft(scene, camera, view, parent) {
+  const airframe = makeAirframe(scene, parent);
   let panel = mobile ? null : cockpit(airframe.plane),
     passenger;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");

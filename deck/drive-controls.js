@@ -43,6 +43,10 @@ export function trafficImpact(contact) {
   input("traffic-input", contact);
 }
 let request = 0;
+export function visitRoom(room) {
+  input("place-input", room + "," + ++request);
+}
+
 export function journey(...args) {
   input("journey-input", [++request, ...args].join(","));
 }

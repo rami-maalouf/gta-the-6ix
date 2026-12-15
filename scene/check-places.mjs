@@ -74,6 +74,14 @@ try {
   await press("e");
   await page.locator(".place-go:enabled").waitFor();
   const quay = (await pose()).slice(0, 7);
+  // failure on the water must leave the player at the same dock, able to board again.
+  await page.route("**/deck/region-0.webp", route => route.fulfill({ status: 503 }), { times: 1 });
+  await press("j");
+  const loading = page.locator(".aerial-loading");
+  await loading.locator(".aerial-retry").waitFor();
+  await loading.getByRole("button", { name: "Back to street" }).click();
+  await page.waitForFunction(() => document.querySelector("[data-testid=room]").textContent === "");
+  assert.deepEqual((await pose()).slice(0, 7), quay);
   await press("j");
   await room("island");
   await shot("crossing");

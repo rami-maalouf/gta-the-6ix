@@ -40,8 +40,7 @@ def survey(source):
         yield rows[(np.minimum(w, d) > 4) & (np.maximum(w, d) < 400)]
 
 
-def buildings(source, roads):
-    lots = np.concatenate(list(survey(source)))
+def buildings(lots, roads):
     lots[:, :5] = lots[:, :5].round(1)
     lots[:, 5] = lots[:, 5].round(4)
     x, z, w, d, _, angle = lots.T

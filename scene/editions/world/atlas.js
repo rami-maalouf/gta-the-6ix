@@ -314,7 +314,28 @@ export function createAtlas({
       canvas.height = height;
     }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    drawBase(ctx, { w, h, scale, X, Y });
+    hits = [];
+    ctx.font = "600 12px system-ui";
+    ctx.textBaseline = "middle";
+    for (const pin of selected?.custom ? pins : [selected, ...pins]) {
+      if (!pin || (pin === selected && hits.length)) continue;
+      const x = X(pin.z),
+        y = Y(pin.x);
+      const limit = y < 205 ? w - 62 : w - 6;
+      if (x < 6 || x > limit || y < 12 || y > h - 32) continue;
+      const length = ctx.measureText(pin.name).width;
+      const tx = [x + 12, x - 12 - length].find((left) => {
+        if (left < 4 || left + length > limit) return false;
+        const start = Math.min(x - 6, left - 4);
+        const end = Math.max(x + 6, left + length + 4);
+        return !hits.some((mark) => Math.abs(y - mark.y) < 23 && start < mark.end && end > mark.start);
+      });
+      if (tx == null) continue;
+      const start = Math.min(x - 6, tx - 4),
+        end = Math.max(x + 6, tx + length + 4);
+      hits.push({ pin, start, end, x, y, tx });
+    }
+    drawBase(ctx, { w, h, scale, X, Y, pins: hits });
     ctx.lineCap = ctx.lineJoin = "round";
     for (const airport of airports) {
       for (const [, , x, z, u, v, width] of airport.runways) {
@@ -340,21 +361,7 @@ export function createAtlas({
       ctx.lineWidth = 4;
       ctx.stroke();
     }
-    hits = [];
-    ctx.font = "600 12px system-ui";
-    ctx.textBaseline = "middle";
-    for (const pin of selected?.custom ? pins : [selected, ...pins]) {
-      if (!pin || (pin === selected && hits.length)) continue;
-      const x = X(pin.z),
-        y = Y(pin.x);
-      const limit = y < 205 ? w - 62 : w - 6;
-      if (x < 6 || x > limit || y < 12 || y > h - 32) continue;
-      const length = ctx.measureText(pin.name).width;
-      const tx = x + length + 14 > limit ? x - 12 - length : x + 12;
-      if (tx < 4) continue;
-      const start = Math.min(x - 6, tx - 4),
-        end = Math.max(x + 6, tx + length + 4);
-      if (hits.some((mark) => Math.abs(y - mark.y) < 23 && start < mark.end && end > mark.start)) continue;
+    for (const { pin, x, y, tx } of hits) {
       const active = pin === selected;
       ctx.fillStyle = active ? "#75ffdc" : pin.airport ? "#ffc875" : "#faefd1";
       ctx.strokeStyle = "#07131f";
@@ -366,7 +373,6 @@ export function createAtlas({
       ctx.lineWidth = 4;
       ctx.strokeText(pin.name, tx, y);
       ctx.fillText(pin.name, tx, y);
-      hits.push({ pin, start, end, y });
     }
     const p = position();
     if (p) {
@@ -465,7 +471,8 @@ export function createAtlas({
     resizeCamera();
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
-    if (reveal && (X(pin.z) < 90 || X(pin.z) > w - 90 || Y(pin.x) < 40 || Y(pin.x) > h - 40))
+    if (reveal && data.placeViews?.[pin.name]) camera.fit(data.placeViews[pin.name]);
+    else if (reveal && (X(pin.z) < 90 || X(pin.z) > w - 90 || Y(pin.x) < 40 || Y(pin.x) > h - 40))
       camera.center(pin.x, pin.z, camera.scale);
     paint();
   }
@@ -565,7 +572,16 @@ export function createAtlas({
       }
       if (op === "cruise" && inBounds(selected)) {
         const bearing = selected.custom ? null : data.flyoverHeadings?.[selected.name];
-        depart("cruise", selected.x, selected.z, bearing ?? p?.heading ?? 0, 1400);
+        const heading = bearing ?? p?.heading ?? 0;
+        // give small landmarks room to appear beyond the nose of the plane.
+        const lead = selected.custom ? 0 : (data.flyoverLead?.[selected.name] ?? 0);
+        depart(
+          "cruise",
+          selected.x - lead * Math.sin(heading),
+          selected.z + lead * Math.cos(heading),
+          heading,
+          1400,
+        );
       }
       if (op === "drive" && access) {
         const start = !selected.custom && data.driveStarts?.[selected.name];

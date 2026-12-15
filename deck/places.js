@@ -1,4 +1,5 @@
 import { place } from "./location.js";
+import { visitRoom } from "./drive-controls.js";
 import { buildPlace, garageCamera } from "./places-models.js";
 
 // terrace centres and elevations follow the roofs in each district mesh.
@@ -108,7 +109,6 @@ export function createPlaces(view, scene, camera, cars, controls) {
   const layers = new Map();
   let current = "",
     next,
-    serial = 0,
     outdoor = false,
     cached,
     crossing = 0,
@@ -136,9 +136,7 @@ export function createPlaces(view, scene, camera, cars, controls) {
   }
   function request(room) {
     landed = room === "landing";
-    const field = document.querySelector('[data-testid="place-input"]');
-    field.value = room + "," + ++serial;
-    field.dispatchEvent(new Event("input", { bubbles: true }));
+    visitRoom(room);
     focus();
     schedule();
   }

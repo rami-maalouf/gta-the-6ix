@@ -37,7 +37,8 @@ async function phase(page, stage, timeout = 4500) {
   await page.waitForFunction(
     (s) => {
       const raw = document.querySelector("[data-testid=flight]")?.textContent;
-      return s === -1 ? raw === "" : Number(raw?.split(",")[9]) === s;
+      const flying = document.querySelector("[data-testid=world]")?.dataset.flight === "true";
+      return s === -1 ? !flying && raw === "" : flying && Number(raw?.split(",")[9]) === s;
     },
     stage,
     { timeout },

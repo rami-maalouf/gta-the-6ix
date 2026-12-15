@@ -12,11 +12,13 @@ from itertools import pairwise
 from math import atan2, dist, pi
 from pathlib import Path
 
-from buildings import buildings
+import numpy as np
+from buildings import buildings, survey
 from coordinates import BOUNDS, local
 from shapely import MultiLineString, Point, line_merge
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from campus import SITE, STOPS, campus
 from editions.network import connected, flat, road_segments
 
 ROCKIES = "Rockies · Trans-Canada Highway"
@@ -153,7 +155,8 @@ def build(cache):
                 roads.extend(road_segments(tags, path, BOUNDS, TARGETS))
             if "railway" in tags:
                 rails[ident] = tags, path
-    roads, places = connected(roads, TARGETS["Calgary Tower"], TARGETS)
+    # keep regional service-road selection independent of the campus stops.
+    roads, places = connected(roads, TARGETS["Calgary Tower"], TARGETS | STOPS)
     print("connected roads", len(roads), flush=True)
     positions = {name: (x, z) for name, x, z in places}
 
@@ -161,15 +164,29 @@ def build(cache):
         x, z = positions[name]
         return atan2(-x, z)
 
+    lots = np.concatenate(list(survey(cache / "lidar" / "Buildings_3D.gdb")))
+    university = campus(cache, roads, lots)
+    # remove generic boxes only after regional sampling, keeping nearby blocks stable.
+    regional = [b for b in buildings(lots, roads) if not SITE.contains(Point(b[:2]))]
+    # from the university court loop, look along the footbridge into taylor quad.
+    x, z = positions["University of Calgary"]
+    heading = atan2(-3376.4 - x, z - 4686.4)
     data = {
         "bounds": BOUNDS,
         "roads": roads,
         "places": places,
         "driveStarts": {
+            "University of Calgary": [x, z, heading],
+            "MacEwan Hall": [-3522.1, 4773.55, -0.14],
+            "Olympic Oval": [-3347.8, 4917.4, -2.06],
+            "Schulich School of Engineering": [-3747.2, 4591.3, pi],
+            "Cascade Hall": [-3188.5, 5134.2, -1.77],
+            "University Station": [-3586.5, 4231.9, -1.37],
             ROCKIES: westbound(roads, places, ROCKIES, "Trans-Canada Highway"),
             FOOTHILLS: westbound(roads, places, FOOTHILLS, "Highway 1A"),
         },
         "flyoverHeadings": {
+            **{name: pi for name in STOPS},
             ROCKIES: pi,
             FOOTHILLS: pi,
             "Scotsman’s Hill": downtown("Scotsman’s Hill"),
@@ -179,7 +196,10 @@ def build(cache):
         },
         "airports": [yyc(cache, places)],
         **ctrain(cache, rails),
-        "buildings": buildings(cache / "lidar" / "Buildings_3D.gdb", roads),
+        "buildings": regional,
+        "campus": dict(university, stops=list(STOPS)),
+        "flyoverLead": {name: 2900 for name in STOPS},
+        "placeViews": {"University of Calgary": [-3900, 3990, -2980, 5820]},
     }
     raw = json.dumps(
         data, separators=(",", ":"), ensure_ascii=False, allow_nan=False

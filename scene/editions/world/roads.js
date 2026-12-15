@@ -64,7 +64,7 @@ export function roadIndex(data, height) {
     }
     return false;
   }
-  for (const lots of [data.hills?.homes, data.eastBay?.lots])
+  for (const lots of [data.hills?.homes, data.eastBay?.lots, data.campus?.lots])
     for (const lot of lots ?? []) {
       const chunk = add(cell(lot[0]), cell(lot[1]));
       (chunk.homes ??= []).push(lot);

@@ -5,14 +5,14 @@ import { place } from "./location.js";
 import { hosted } from "./hosted.js";
 import { loadScenery, streamScenery } from "./scenery.js";
 // exact owns the simulation. this camera reads the published local pose in metres.
-import { createLiveAir } from "./live-air.js";
+import { aerialScenery, flightModels } from "./aerial-scenery.js";
 import { createWeather } from "./weather.js";
 import { cityConditions } from "./conditions.js";
 import { mapExplorer } from "./map-explorer.js";
 import { districtArrivals } from "./road-arrival.js";
 import { carriageways } from "./carriageways.js";
 import { quickMenu } from "./quick-menu.js";
-import { journey, startGrid, setPaused, setGridHold } from "./drive-controls.js";
+import { journey, startGrid, setPaused, setGridHold, tapKey, visitRoom } from "./drive-controls.js";
 import { controllers } from "./controllers.js";
 import { pauseMenu } from "./pause.js";
 import * as T from "./three.js";
@@ -24,11 +24,7 @@ import { navigation } from "./navigation.js";
 import { createProps } from "./props.js";
 import { streetClearance, surfaceHeight } from "./spatial.js";
 import { createRaces } from "./race.js";
-import { createAircraft } from "./aircraft.js";
-import { loadRegion } from "./horizon.js";
 import { mobile } from "./mobile.js";
-import { createAirTraffic } from "./air-traffic.js";
-import { createAirfield } from "./airfield.js";
 import { flightPose, createInstruments } from "./flight-deck.js";
 import { crowdActivity } from "./activity.js";
 import { createPedestrians } from "./pedestrians.js";
@@ -99,6 +95,10 @@ function mount(world) {
     lastFlight = "",
     roadRig,
     airRig,
+    createAircraft,
+    ensureScenery,
+    flightRegion,
+    airspace,
     airTraffic,
     liveAir,
     airfield;
@@ -116,7 +116,11 @@ function mount(world) {
   let pausedAt = null, pausedMs = 0;
   const gameTime = (time = performance.now()) => (pausedAt ?? time) - pausedMs;
   const clock = cityClock(view, { schedule, focus, signal, gameTime });
-  function changePause(paused) {
+  const pauses = new Set();
+  function changePause(paused, reason = "menu") {
+    if (paused) pauses.add(reason);
+    else pauses.delete(reason);
+    if ((pausedAt !== null) === (pauses.size > 0)) return;
     const now = performance.now();
     sound.setPaused(paused);
     if (paused) {
@@ -224,7 +228,7 @@ function mount(world) {
     const damage = replay?.broken ?? broken;
     parking.sync(replay?.parked ?? parked);
     const subject = flight || driver;
-    if (flight && !airRig) airRig = createAircraft(scene, camera, view);
+    if (flight && !airRig) airRig = createAircraft(scene, camera, view, airspace);
     rig = flight ? airRig : roadRig;
     const hour = replay?.hour ?? clock.update(now);
     if (places?.update(driver, dt, hour, flight || transit.active || replay, renderer, foot)) {
@@ -234,7 +238,7 @@ function mount(world) {
     regional?.position(driver);
     if (regional) {
       regional.update(driver, dt, hour, flight, liveAir(flight, dt, conditions.planes));
-    } else if (place.flight) {
+    } else if (flight) {
       airfield(flight, dt, hour);
       airTraffic(flight, dt, liveAir(flight, dt, conditions.planes));
     }
@@ -320,7 +324,7 @@ function mount(world) {
       status.remove();
       focus();
     }
-    if (flight && !regional) drawMap.flight(flight);
+    if (flight && !regional) drawMap.flight(flight, flightRegion);
     if (
       online ||
       regional ||
@@ -353,8 +357,7 @@ function mount(world) {
     label(el(".forward"), walking ? "Walk" : "Drive");
     label(el(".turn"), walking ? "Turn" : "Steer");
   }
-  function readFlight() {
-    const raw = world.querySelector("[data-testid=flight]")?.textContent || "";
+  function readFlight(raw) {
     if (!ready || raw === lastFlight) return false;
     const previous = flight;
     let relocated = false;
@@ -377,6 +380,11 @@ function mount(world) {
       } else {
         instruments(null);
         airRig?.hide();
+        if (!regional) {
+          airfield(null, 0);
+          airTraffic(null, 0);
+          liveAir(null, 0, conditions.planes);
+        }
         camera.far = 1900;
         camera.near = 0.15;
         driveMode = groundView;
@@ -387,7 +395,6 @@ function mount(world) {
       focus();
     }
     if (flight) {
-      if (pendingArrival?.departure) pendingArrival = null;
       // scale the teleport threshold so fast-forward keeps the current camera.
       if (
         previous &&
@@ -412,12 +419,15 @@ function mount(world) {
     // exact reconciles the canvas children when the flight controls mount or unmount.
     // keep the same renderer and its loaded scene through that transition.
     if (view.parentNode !== world) world.append(view);
-    readFlight();
+    const rawFlight = world.querySelector("[data-testid=flight]")?.textContent || "";
+    const room = world.querySelector("[data-testid=room]")?.textContent || "";
+    if (rawFlight && pendingArrival?.departure) pendingArrival = null;
+    if (ready && ensureScenery && !ensureScenery(!!rawFlight, room === "island")) return;
+    readFlight(rawFlight);
     const raw = world.querySelector("[data-testid=city-pose]")?.textContent;
     const nextParked = world.querySelector("[data-testid=parked]")?.textContent || "";
     const nextBroken = world.querySelector("[data-testid=broken]")?.textContent || "";
     const damage = Number(world.querySelector("[data-testid=damage]")?.textContent) || 0;
-    const room = world.querySelector("[data-testid=room]")?.textContent || "";
     const ticks = Number(world.querySelector("[data-testid=ticks]")?.textContent) || 0;
     if (
       !raw ||
@@ -756,6 +766,8 @@ function mount(world) {
     transit?.dispose();
     walkers?.dispose();
     raccoons?.dispose();
+    // include cached, detached flight objects in the final disposal pass.
+    if (airspace && !airspace.parent) scene.add(airspace);
     const maps = new Set([scene.environment, scene.background]);
     scene.traverse((obj) => {
       if (obj.isMesh) {
@@ -776,13 +788,11 @@ function mount(world) {
     renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(mobile ? 1.25 : 1.5, devicePixelRatio));
     view.prepend(renderer.domElement);
-    const [region, asset, maps, sky, street, cars, district, activity, footways, transitAssets, pace, gt] =
+    const [regionalAssets, asset, maps, sky, street, cars, district, activity, footways, transitAssets, pace, gt] =
       await Promise.all([
         place.regional
-          ? import("./world.js").then(({ loadWorld }) => loadWorld(signal))
-          : place.flight
-            ? loadRegion(signal)
-            : null,
+          ? Promise.all([import("./world.js").then(({ loadWorld }) => loadWorld(signal)), flightModels()])
+          : null,
         loadScenery(new T.GLTFLoader(), hosted, signal),
         textures(),
         environment("kloofendal_48d_partly_cloudy_puresky"),
@@ -846,7 +856,7 @@ function mount(world) {
       },
       reset: () => world.querySelector("[data-testid=restart]").click(),
     });
-    drawMap = navigation(map, district, region);
+    drawMap = navigation(map, district);
     let resolveStreet;
     function localArrival(point) {
       resolveStreet ??= districtArrivals(district, place.regional ? [] : carriageways);
@@ -949,7 +959,14 @@ function mount(world) {
       if (number) roadRig.setDriverNumber(Number(number));
     }
     if (place.flight) {
+      function setAircraft(models, airports) {
+        createAircraft = models.createAircraft;
+        liveAir = models.createLiveAir(scene, signal, conditions.notify);
+        instruments.setAirports(airports);
+      }
       if (place.regional) {
+        const [region, models] = regionalAssets;
+        setAircraft(models, region.airports);
         airfield = () => {};
         regional = await region.mount({
           scene,
@@ -970,11 +987,28 @@ function mount(world) {
           },
         });
       } else {
-        airfield = createAirfield(scene, { ...district, region }, maps, region.airports);
-        airTraffic = createAirTraffic(scene, region.airports);
+        ensureScenery = aerialScenery({
+          signal,
+          pause(paused) {
+            world.toggleAttribute("data-preparing", paused);
+            changePause(paused, "scenery");
+          },
+          attach(models) {
+            flightRegion = models.region;
+            airspace = new T.Object3D();
+            setAircraft(models, flightRegion.airports);
+            airfield = models.createAirfield(scene, airspace, flightRegion);
+            airTraffic = models.createAirTraffic(airspace, flightRegion.airports);
+          },
+          releaseChart: drawMap.releaseChart,
+          resume: readPose,
+          leave() {
+            focus();
+            if (world.querySelector("[data-testid=flight]").textContent) tapKey(world, "KeyF");
+            else visitRoom("street");
+          },
+        });
       }
-      liveAir = createLiveAir(scene, signal, conditions.notify);
-      instruments.setAirports(region.airports);
     }
     function visit(site, onFoot = Boolean(site.walk)) {
       const road = localArrival(site.road);
@@ -1080,7 +1114,7 @@ function mount(world) {
       weather,
       conditions,
       maps,
-      airfield,
+      airfield: (pose, dt, hour) => airfield(pose, dt, hour),
     });
     garage = createGarage(view, {
       signal,
@@ -1131,7 +1165,7 @@ function mount(world) {
       },
     });
     conditions.start();
-    readFlight();
+    readPose();
     if (arrival?.site) initialTrip = () => visit(arrival.site);
     else if (arrival) {
       const destination = arrival.road ? localArrival(arrival.road) : arrival;

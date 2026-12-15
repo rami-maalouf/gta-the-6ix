@@ -102,7 +102,9 @@ try {
   await tap(1);
   await game.locator(".series-panel").waitFor({ state: "hidden" });
   await tap(15);
-  await game.waitForFunction(() => flight()[11] === 1);
+  // the simulation selects pearson before the runway is ready for input.
+  await game.locator('[data-flight="true"][data-airport="YYZ"]:not([data-paused])').waitFor();
+  assert.equal(await game.evaluate(() => flight()[11]), 1);
   await press(7, 1);
   await game.waitForFunction(() => flight()[7] >= 0.2);
   await press(7, 0);
