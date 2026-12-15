@@ -310,7 +310,10 @@ export function legPose(phase, motion) {
 
 export function createPedestrians(scene, district, renderer, activity, footways, clearance) {
   if (!footways || footways.bounds.some((v, i) => v !== district.bounds[i])) {
-    return { count: 0, people: [], update: () => false, dispose() {} };
+    return {
+      count: 0, people: [], greeting: null,
+      update: () => false, canGreet: () => false, greet: () => false, dispose() {},
+    };
   }
   return createPeople(scene, renderer, footTraffic(footways, activity, surfaceHeight(scene), clearance));
 }
@@ -457,9 +460,12 @@ export function createPeople(scene, renderer, simulate) {
     root.updateMatrix();
     part("shadow", null, 0, 0.01, 0);
     part("hips", c.pants, sway, hips, 0, 0, swing * 0.065);
-    const pitch = 0.039 + 0.08 * Math.max(0, p.walking - 1);
+    const reply = p.reply;
+    const attention = reply?.weight ?? 0;
+    const nod = reply ? 0.055 * attention * Math.sin(6.5 * reply.age) : 0;
+    const pitch = 0.039 + 0.08 * Math.max(0, p.walking - 1) + nod;
     const twist = -0.095 * swing;
-    const glance = p.look + (p.moving ? 0.14 : 0.46) * Math.sin(c.look + seconds * 1.31);
+    const glance = p.look + (p.moving ? 0.14 : 0.46 - 0.42 * attention) * Math.sin(c.look + seconds * 1.31);
     torso(c, sway, hips + breath, pitch, twist, glance);
     for (const side of [-1, 1]) {
       const leg = side === 1 ? stride : legPose(a + Math.PI, motion);
@@ -472,6 +478,19 @@ export function createPeople(scene, renderer, simulate) {
       const shoulderZ = pitch * 0.43 - 0.19 * side * twist;
       const arm = 0.11 + 0.39 * side * swing;
       const elbow = arm - 0.31 - 0.14 * motion;
+      if (reply && side === 1 && reply.age > 0.18 && reply.age < 1.94) {
+        // lift from the shoulder, wave at the elbow and let the hand follow.
+        const t = reply.age - 0.18;
+        const u = Math.min(1, t / 0.42, (1.76 - t) / 0.48);
+        const lift = u * u * (3 - 2 * u) * attention;
+        const upper = arm + (-1.73 - arm) * lift;
+        const lower = elbow + (-2.94 - elbow) * lift;
+        const wave = lift * (0.08 + 0.39 * Math.sin(10.7 * t));
+        part("sleeve", c.coat, shoulderX, shoulderY, shoulderZ, upper, 0, 0.092 + 0.63 * lift);
+        link("forearm", c.coat, 0.29, lower, wave);
+        link("hand", c.skin, 0.258, lower, wave + 0.19 * lift * Math.sin(10.7 * t - 0.64));
+        continue;
+      }
       const ey = shoulderY - 0.29 * Math.cos(arm),
         ez = shoulderZ - 0.29 * Math.sin(arm);
       part("sleeve", c.coat, shoulderX, shoulderY, shoulderZ, arm, 0, 0.092 * side);
@@ -509,6 +528,7 @@ export function createPeople(scene, renderer, simulate) {
     return count > 0;
   }
   function dispose() {
+    simulate.greet?.(null);
     scene.remove(group);
     for (const mesh of meshes) {
       mesh.geometry.dispose();
@@ -518,10 +538,23 @@ export function createPeople(scene, renderer, simulate) {
     shade.dispose();
     map.dispose();
   }
+  function canGreet(person) {
+    if (!simulate.canGreet?.(person)) return false;
+    const i = people.indexOf(person);
+    return i >= 0 && i < count;
+  }
   return {
     update,
     reset: simulate.reset,
     dispose,
+    canGreet,
+    greet(person) {
+      if (person && !canGreet(person)) return false;
+      return simulate.greet?.(person) ?? false;
+    },
+    get greeting() {
+      return simulate.greeting ?? null;
+    },
     get count() {
       return count;
     },

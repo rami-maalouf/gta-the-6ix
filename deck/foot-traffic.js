@@ -113,7 +113,7 @@ function seedWalkers(section, clock) {
 
 // only react to a moving car headed towards the walker. people wait on
 // the near curb, hurry out of the crossing or lean away on the sidewalk.
-function move(p, driver, dt) {
+function move(p, driver, dt, player) {
   const { carX, carZ, carHeading } = driver;
   const dx = p.x - carX,
     dz = p.z - carZ;
@@ -129,18 +129,54 @@ function move(p, driver, dt) {
   let yieldToCar = alert && onCurb;
   // also wait when a stopped car is blocking the next step.
   if (gap < 10 && dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw) < 0) yieldToCar = true;
-  const target = yieldToCar ? 0 : alert ? 1.6 : 1;
-  p.pace = mix(p.pace, target, Math.min(1, dt * 12));
-  p.phase = (p.phase + dt * p.pace) % p.cycle;
+  let target = yieldToCar ? 0 : alert ? 1.6 : 1;
   const side = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw);
   const turn = headingOut ? 1 : -1;
-  const sidestep = alert && !cross ? (0.53 * Math.sign(side) - p.lane) * turn : 0;
+  let sidestep = alert && !cross ? (0.53 * Math.sign(side) - p.lane) * turn : 0;
+  if (player && p.moving) {
+    const x = player.x - p.x, z = player.z - p.z;
+    if (x * x + z * z < 6.25) {
+      const ahead = x * Math.sin(p.yaw) + z * Math.cos(p.yaw);
+      // measure from the original lane, so taking a step doesn't flip the
+      // choice of passing side. favour the centre of the path when head-on.
+      const across = x * Math.cos(p.yaw) - z * Math.sin(p.yaw);
+      const lane = across + p.dodge * turn;
+      if (ahead > -1.65 && Math.abs(lane) < 0.87) {
+        const offset = cross ? 0 : p.lane;
+        const pass = Math.sign(lane + offset) || Math.sign(p.lane);
+        const aim = clamp(lane + offset - pass * 0.87, -0.7, 0.7);
+        const blend = ramp(Math.min((2.4 - ahead) / 1.4, (ahead + 1.65) / 1.15));
+        sidestep = (aim - offset) * turn * blend;
+        if (ahead > 0 && ahead < 1 && Math.abs(across) < 0.65) target = 0;
+      }
+    }
+  }
+  p.pace = mix(p.pace, target, Math.min(1, dt * 12));
+  p.phase = (p.phase + dt * p.pace) % p.cycle;
   p.dodge = mix(p.dodge, sidestep, Math.min(1, dt * 6));
   sample(p);
   const moving = p.moving ? p.pace : 0;
   p.walking = mix(p.walking, moving, Math.min(1, dt * 12));
   p.gait = (p.gait + (dt * moving * p.speed * Math.PI) / (0.655 * p.scale)) % tau;
   p.look = mix(p.look || 0, alert ? -0.68 * Math.sign(side) : 0, Math.min(1, dt * 5));
+}
+
+// hold the route clock while talking and turn back before stepping off.
+// the head leads the shoulders through the shorter arc in both directions.
+function respond(p, player, dt) {
+  const reply = p.reply;
+  p.x = reply.x;
+  p.z = reply.z;
+  const target = player ? Math.atan2(player.x - p.x, player.z - p.z) : reply.yaw;
+  const delta = Math.atan2(Math.sin(target - p.yaw), Math.cos(target - p.yaw));
+  p.yaw += clamp(delta * (1 - Math.exp(-10 * dt)), -5.8 * dt, 5.8 * dt);
+  p.look = mix(p.look, clamp(delta, -0.64, 0.64), 1 - Math.exp(-14 * dt));
+  p.moving = false;
+  p.pace = 0;
+  p.walking *= Math.exp(-13 * dt);
+  reply.age += dt;
+  reply.weight = ramp(reply.weight + (player ? 1 : -1) * dt * 4);
+  if (!player && !reply.weight && Math.abs(delta) < 0.035) p.reply = null;
 }
 
 export function footTraffic(footways, activity = () => 1, ground = () => 0, clearance) {
@@ -164,12 +200,15 @@ export function footTraffic(footways, activity = () => 1, ground = () => 0, clea
     originX = Infinity,
     originZ = Infinity;
   const visible = [];
-  let previous;
+  let previous, player;
   function update(pose, dt, flight, hour = 14) {
     clock += dt;
     visible.length = 0;
-    const car = flight || pose.walking || pose.replay || pose.spectating || pose.room ||
-      pose.carriageway || pose.roadY > 0.3 ? null : pose;
+    const street = !flight && !pose.replay && !pose.spectating && !pose.room &&
+      !pose.carriageway && !(pose.roadY > 0.3);
+    const car = street && !pose.walking ? pose : null;
+    player = street && pose.walking ? pose : null;
+    if (update.greeting && !update.canGreet(update.greeting)) update.greet(null);
     const sweep = carSweep(previous, car, dt);
     previous = car && { carX: car.carX, carZ: car.carZ, carHeading: car.carHeading, speed: car.speed };
     if (flight && flight.y > 85) return visible;
@@ -199,7 +238,11 @@ export function footTraffic(footways, activity = () => 1, ground = () => 0, clea
         else {
           const { x: startX, z: startZ } = p;
           if (p.returnTo) rejoin(p, car, dt, ground);
-          else move(p, pose, dt);
+          else if (p.reply && player) respond(p, p === update.greeting ? player : null, dt);
+          else {
+            if (p.reply) p.reply = null;
+            move(p, pose, dt, player);
+          }
           if (!p.returnTo && p.threshold > density) continue;
           if (sweep) strike(p, startX, startZ, sweep);
         }
@@ -208,10 +251,30 @@ export function footTraffic(footways, activity = () => 1, ground = () => 0, clea
         p.distance2 = distance2;
         visible.push(p);
       }
-    giveSpace(visible);
+    if (update.greeting && !visible.includes(update.greeting)) update.greet(null);
+    giveSpace(visible, update.greeting);
+    if (player) clearPlayer(visible, player);
     return visible;
   }
+  update.greeting = null;
+  update.canGreet = (p) => {
+    if (!player || !p?.path || p.fall || p.returnTo || (player.x - p.x) ** 2 + (player.z - p.z) ** 2 > 49)
+      return false;
+    const crossing = p.path.crossing;
+    return !crossing || !p.moving || p.s < crossing[0] || p.s > crossing[1];
+  };
+  update.greet = (person) => {
+    if (person && (!visible.includes(person) || !update.canGreet(person))) return false;
+    if (!player && update.greeting) update.greeting.reply = null;
+    if (person && person !== update.greeting) {
+      const { x, z, yaw } = person.reply ?? person;
+      person.reply = { x, z, yaw, age: 0, weight: 0 };
+    }
+    update.greeting = person;
+    return true;
+  };
   update.reset = () => {
+    update.greeting = player = null;
     previous = null;
     active.clear();
     visible.length = 0;
@@ -221,9 +284,27 @@ export function footTraffic(footways, activity = () => 1, ground = () => 0, clea
   return update;
 }
 
+// a running player can close the last gap faster than a sidestep.
+function clearPlayer(people, { x, z, heading = 0 }) {
+  for (const p of people) {
+    if (p.fall || p.returnTo || p.distance2 > 1.5) continue;
+    const dx = p.x - x, dz = p.z - z;
+    if (dx * dx + dz * dz >= 0.72 ** 2) continue;
+    // move sideways, so a player running straight through a stationary
+    // group doesn't pull anyone forward or flip them across the camera.
+    const s = Math.sin(heading), c = Math.cos(heading);
+    const along = dx * s - dz * c, across = dx * c + dz * s;
+    const side = Math.abs(across) < 0.001 ? Math.sign(p.lane) : Math.sign(across);
+    const shift = side * Math.sqrt(Math.max(0, 0.72 ** 2 - along * along)) - across;
+    p.x += c * shift;
+    p.z += s * shift;
+    p.distance2 = 0.72 ** 2;
+  }
+}
+
 // ease apart where paths meet, especially abreast pairs meeting an oncoming
 // walker. these local corrections never alter the underlying trip or its clock.
-function giveSpace(people) {
+function giveSpace(people, greeting) {
   for (let i = 1; i < people.length; i++) {
     const a = people[i];
     if (a.fall) continue;
@@ -234,11 +315,12 @@ function giveSpace(people) {
         dz = a.z - b.z;
       const gap = dx * dx + dz * dz;
       if (gap >= 0.65 * 0.65 || !gap) continue;
-      const push = (0.65 / Math.sqrt(gap) - 1) * 0.5;
-      a.x += dx * push;
-      a.z += dz * push;
-      b.x -= dx * push;
-      b.z -= dz * push;
+      const push = 0.65 / Math.sqrt(gap) - 1;
+      const share = a === greeting ? 0 : b === greeting ? 1 : 0.5;
+      a.x += dx * push * share;
+      a.z += dz * push * share;
+      b.x -= dx * push * (1 - share);
+      b.z -= dz * push * (1 - share);
     }
   }
 }

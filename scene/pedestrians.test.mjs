@@ -4,7 +4,8 @@ import survey from "../deck/activity.json";
 import district from "../deck/district.json";
 import { footTraffic } from "../deck/foot-traffic.js";
 import paths from "../deck/footways.json";
-import { createPedestrians, legPose } from "../deck/pedestrians.js";
+import { createPedestrians, createPeople, legPose } from "../deck/pedestrians.js";
+import { Matrix4, Scene } from "../deck/three.js";
 import { streetClearance } from "../deck/spatial.js";
 import { carSweep, strike, tumble } from "../deck/walker-impacts.js";
 
@@ -33,6 +34,9 @@ test("baked routes have a curb at both ends of each crossing and lie inside the 
   ).toBe(true);
   const stale = createPedestrians(null, { bounds: [0, 0, 0, 0] }, null, null, paths);
   expect(stale.update(parked, 0)).toBe(false);
+  expect(stale.canGreet({})).toBeFalse();
+  expect(stale.greet(null)).toBeFalse();
+  expect(stale.greeting).toBeNull();
 });
 
 test("the opening block has pedestrians by day, fewer after midnight and none in high flight", () => {
@@ -101,6 +105,138 @@ test("a pedestrian sidesteps, looks at the car and resumes walking once it passe
   expect(walker.z).toBeCloseTo(lane);
   expect(walker.look).toBeCloseTo(0);
   expect(walker.pace).toBeCloseTo(1);
+});
+
+test("walkers pass the player at walking and running speeds, then regain their lane", () => {
+  for (const speed of [0, 1.6, 6]) {
+    const update = footTraffic(sidewalk);
+    const player = { ...parked, walking: true, speed };
+    const walker = update(player, 0).find(p => p.x > 10 && p.x < 35 && p.z > 0);
+    const lane = walker.z;
+    player.x = walker.x - 2.7;
+    player.z = lane;
+    let closest = Infinity;
+    for (let i = 0; i < 300; i++) {
+      player.x += speed / 60;
+      update(player, 1 / 60);
+      closest = Math.min(closest, Math.hypot(player.x - walker.x, player.z - walker.z));
+    }
+    expect(closest).toBeGreaterThan(0.71);
+    expect(closest).toBeLessThan(1);
+    expect(walker.x).toBeLessThan(player.x - 2);
+    expect(walker.z).toBeCloseTo(lane, 3);
+  }
+});
+
+test("a greeting pauses one trip, turns toward the player and releases without catching up", () => {
+  const update = footTraffic(sidewalk);
+  const player = { ...parked, walking: true, x: 24, z: -2 };
+  const crowd = update(player, 0);
+  const walker = crowd.find(p => p.distance2 < 9);
+  const neighbour = crowd.find(p => p !== walker && p.moving);
+  const { x, z, yaw, phase } = walker;
+  const neighbourPhase = neighbour.phase;
+  expect(update.greet(walker)).toBeTrue();
+  expect(update.greeting).toBe(walker);
+  for (let i = 0; i < 270; i++) update(player, 1 / 60);
+  expect(walker.phase).toBe(phase);
+  expect(walker.walking).toBeLessThan(0.01);
+  expect(walker.x).toBe(x);
+  expect(walker.z).toBe(z);
+  expect(Math.cos(walker.yaw - Math.atan2(player.x - x, player.z - z))).toBeCloseTo(1, 5);
+  expect(neighbour.phase).not.toBe(neighbourPhase);
+  update.greet(null);
+  expect(update.greeting).toBeNull();
+  for (let i = 0; i < 120; i++) {
+    const prev = walker.yaw;
+    update(player, 1 / 60);
+    expect(Math.cos(walker.yaw - prev)).toBeGreaterThan(0.99);
+  }
+  expect(walker.reply).toBeNull();
+  expect(walker.yaw).toBeCloseTo(yaw);
+  expect(walker.phase - phase).toBeGreaterThan(1);
+  expect(walker.phase - phase).toBeLessThan(2);
+});
+
+test("running past a speaker leaves room without dragging them off their path", () => {
+  const update = footTraffic(sidewalk);
+  const player = { ...parked, walking: true, x: 24, z: -2, heading: Math.PI };
+  const walker = update(player, 0).find(p => p.distance2 < 9);
+  const { x, z } = walker;
+  player.x = x;
+  expect(update.greet(walker)).toBeTrue();
+  for (let i = 0; i < 50; i++) {
+    player.z += 0.1;
+    update(player, 1 / 60);
+    expect(Math.hypot(walker.x - x, walker.z - player.z)).toBeGreaterThan(0.71);
+  }
+  expect(walker.x).toBeCloseTo(x);
+  expect(walker.z).toBeCloseTo(z);
+});
+
+test("greetings are local to active street walkers and cannot freeze recovery or road crossings", () => {
+  const update = footTraffic(sidewalk);
+  const player = { ...parked, walking: true, x: 80, z: 2 };
+  const pair = update(player, 0).filter(p => p.distance2 < 9);
+  expect(pair).toHaveLength(2);
+  expect(pair.every(p => !p.moving && update.canGreet(p))).toBeTrue();
+  expect(update.greet({ ...pair[0] })).toBeFalse();
+  expect(update.canGreet({ ...pair[0], fall: {} })).toBeFalse();
+  expect(update.canGreet({ ...pair[0], returnTo: {} })).toBeFalse();
+  for (const [mode, flight] of [
+    [{ walking: false }], [{ replay: true }], [{ spectating: true }], [{ room: "lobby" }],
+    [{ roadY: 12 }], [{ x: 65 }], [{}, { x: 80, z: 0, y: 100 }],
+  ]) {
+    update(player, 0);
+    expect(update.greet(pair[0])).toBeTrue();
+    update({ ...player, ...mode }, 1 / 60, flight);
+    expect(update.greeting).toBeNull();
+    expect(update.greet(pair[1])).toBeFalse();
+  }
+  const intersection = footTraffic(crossing);
+  const observer = { ...player, x: 0 };
+  let person;
+  for (let i = 0; i < 900; i++) {
+    [person] = intersection(observer, 1 / 30);
+    if (person.y < 0.03) break;
+  }
+  expect(person.y).toBeCloseTo(0.022);
+  expect(intersection.greet(person)).toBeFalse();
+});
+
+test("the existing hand instance rises to eye level, waves, then rests", () => {
+  const scene = new Scene();
+  const previous = globalThis.document;
+  const context = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
+  let crowd;
+  try {
+    globalThis.document = { createElement: () => ({ getContext: () => context }) };
+    crowd = createPeople(scene, { domElement: { clientWidth: 390 } }, footTraffic(sidewalk));
+  } finally {
+    if (previous) globalThis.document = previous;
+    else delete globalThis.document;
+  }
+  const player = { ...parked, walking: true, x: 24, z: -2 };
+  crowd.update(player, 0);
+  const i = crowd.people.findIndex(p => p.distance2 < 9);
+  const walker = crowd.people[i];
+  expect(crowd.greet(walker)).toBeTrue();
+  const matrix = new Matrix4();
+  const hands = scene.getObjectByName("foot-hand");
+  const raised = [];
+  for (let frame = 0; frame < 135; frame++) {
+    crowd.update(player, 1 / 60);
+    hands.getMatrixAt(i * 2 + 1, matrix);
+    if (matrix.elements[13] > walker.y + 1.6 * walker.scale) raised.push(matrix.elements[12]);
+  }
+  expect(raised.length).toBeGreaterThan(30);
+  expect(Math.max(...raised) - Math.min(...raised)).toBeGreaterThan(0.15);
+  expect(matrix.elements[13]).toBeLessThan(walker.y + walker.scale);
+  expect(hands.count).toBe(2 * crowd.count);
+  crowd.reset();
+  expect(crowd.greeting).toBeNull();
+  expect(crowd.greet(walker)).toBeFalse();
+  crowd.dispose();
 });
 
 function approach(speed = 14, options = {}, flight = null) {
