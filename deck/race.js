@@ -1,5 +1,6 @@
 import { place } from "./location.js";
 import { createRivals } from "./rivals.js";
+import { tiers } from "./rival-drivers.js";
 import { cityEvents, eventRun, career } from "./events.js";
 import { eventBoard, objective } from "./event-board.js";
 import { createReplay } from "./replay.js";
@@ -211,18 +212,20 @@ export function createRaces(view, scene, car, district, controls) {
     rivals.clear();
     state.rivals = null;
   }
-  function launch(course) {
+  // the player's chosen rival tier, falling back to the course's own label. only races have rivals.
+  function launch(course, key) {
     if (profile.locked(course)) return;
+    const tier = course.type !== "race" ? undefined : tiers[key] ? key : tiers[course.difficulty] ? course.difficulty : "club";
     dismiss();
     controls.map(false);
     toggle(false);
-    race = eventRun(course);
+    race = eventRun(course, tier);
     replay.reset(course);
     challenge = target = lastPoint = lastReroute = pending = null;
     route = course.route;
     along = off = oldPassed = lastTick = 0;
     gridTime = controls.gameTime();
-    if (course.type === "race") rivals.start(course);
+    if (course.type === "race") rivals.start(course, tiers[tier]);
     controls.grid(course.grid);
     controls.schedule();
   }
@@ -403,7 +406,7 @@ export function createRaces(view, scene, car, district, controls) {
       board.show(race, field);
       timer.hidden = phase === "complete";
       timer.dataset.phase = phase;
-      text(el(".course-title"), course.name);
+      text(el(".course-title"), race.tier ? course.name + " · " + tiers[race.tier].name : course.name);
       text(
         el(".timing strong"),
         clock(course.limit ? (phase === "ready" ? course.limit * 60 : race.remaining) : race.elapsed),

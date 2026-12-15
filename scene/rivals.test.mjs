@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { rivalField } from "../deck/rival-drivers.js";
+import { rivalField, tiers } from "../deck/rival-drivers.js";
 import { streetGraph } from "../deck/routes.js";
 import { cityEvents } from "../deck/events.js";
 import district from "../deck/district.json";
@@ -77,7 +77,7 @@ test("drivers pull around a stopped player in either lane without clipping or de
     }
 });
 
-test("queen rewards top speed, the two garden laps reward braking, and snow slows both", () => {
+test("queen and the two garden laps go to the late-braking driver, and snow slows both", () => {
   for (const id of ["queen", "garden"]) {
     const course = courses.find((c) => c.id === id);
     expect(course.laps).toBe(id === "queen" ? 1 : 2);
@@ -86,7 +86,7 @@ test("queen rewards top speed, the two garden laps reward braking, and snow slow
       const field = rivalField(course, district);
       const { rivals } = field.update(course.grid, 60 * 240, 0, "racing", weather);
       const winner = rivals.find((r) => r.place === 1);
-      expect(winner.name).toBe(id === "queen" ? "Noah" : "Maya");
+      expect(winner.name).toBe("Maya");
       expect(winner.finishTicks).toBeGreaterThan(best);
       best = winner.finishTicks;
     }
@@ -98,11 +98,23 @@ function hull(car) {
   return [-1.26, 0, 1.26].map((d) => [car.x + Math.sin(car.heading) * d, car.z - Math.cos(car.heading) * d]);
 }
 
-test("all city grids reach the last gate with space between cars, even through narrow turns", () => {
+test("each harder tier finishes the fastest rival sooner on every city race", () => {
+  const order = Object.keys(tiers);
+  for (const course of courses) {
+    const fastest = order.map((key) => {
+      const { rivals } = rivalField(course, district, [], tiers[key]).update(course.grid, 60 * 1200, 0, "racing", "clear");
+      return Math.min(...rivals.map((r) => r.finishTicks));
+    });
+    for (let i = 1; i < fastest.length; i++) expect(fastest[i]).toBeLessThan(fastest[i - 1]);
+  }
+});
+
+test("all city grids reach the last gate with space between cars, even through narrow turns, in every tier", () => {
   expect(courses.length).toBeGreaterThanOrEqual(6);
+  for (const tier of Object.values(tiers))
   for (const course of courses)
     for (const weather of ["clear", "snow"]) {
-      const field = rivalField(course, district);
+      const field = rivalField(course, district, [], tier);
       let clearance = Infinity,
         braked = false;
       for (let t = 0; t <= 60 * 420; t += 6) {

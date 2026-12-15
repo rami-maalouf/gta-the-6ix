@@ -234,6 +234,30 @@
 .prior {
   margin-top: 14px;
 }
+.tiers {
+  display: flex;
+  gap: 6px;
+  margin: 14px 0 0;
+}
+[data-testid="world"] .city-series .tiers button {
+  flex: auto;
+  min-height: 34px;
+  padding: 0 8px !important;
+  border: 1px solid #ffffff2e;
+  border-radius: 8px;
+  background: #ffffff0d !important;
+  color: #d4e2ee;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+[data-testid="world"] .city-series .tiers button[aria-checked="true"] {
+  border-color: transparent;
+  background: var(--ink, #72f6d2) !important;
+  color: #082c2b;
+}
 .detail-actions {
   margin-top: 20px;
 }

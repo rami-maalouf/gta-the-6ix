@@ -1,7 +1,7 @@
 import * as T from "./three.js";
 import { canvasMap } from "./surfaces.js";
 import { createVehicle } from "./vehicle.js";
-import { drivers, rivalField } from "./rival-drivers.js";
+import { drivers, rivalField, tierFor } from "./rival-drivers.js";
 
 export { drivers };
 
@@ -215,10 +215,10 @@ export function createRivals(scene, car, district, parking) {
     replay(shot, elapsed) {
       for (const [i, car] of shot.rivals.entries()) models[i].drive(car, Math.min(0.08, elapsed), shot.pose);
     },
-    start(course) {
+    start(course, tier = tierFor(course)) {
       clear();
       models ??= labels(drivers.map((driver, i) => model(scene, car, driver, i)));
-      field = rivalField(course, district, parking);
+      field = rivalField(course, district, parking, tier);
       return field.state;
     },
     update(pose, elapsedTicks, along, phase, weather) {

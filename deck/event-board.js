@@ -5,6 +5,7 @@ import { metres } from "./routes.js";
 import { clock } from "./sprint.js";
 import { disciplines, eventColor } from "./events.js";
 import { drivers } from "./rivals.js";
+import { tiers, tierNames } from "./rival-drivers.js";
 
 const flag = '<path d="M4 21V4m0 1c5-5 10 4 16 0v10c-6 4-11-5-16 0M9 4v10m6-8v10M4 10c5-5 10 4 16 0"/>';
 const symbols = {
@@ -115,6 +116,19 @@ export function eventBoard(root, scene, state, profile, controls) {
     shown = null,
     lastOrder = "",
     number = null;
+  // the rival tier the player picked for each race, starting from the course's label.
+  const chosen = new Map();
+  const tierOf = (c) => chosen.get(c.id) ?? (tiers[c.difficulty] ? c.difficulty : "club");
+  const facts = (c) =>
+    metres(c.route.length) +
+    " · " +
+    c.route.gates.length +
+    " gates · " +
+    (c.type === "race"
+      ? tiers[tierOf(c)].name.toUpperCase()
+      : c.limit
+        ? c.limit + " s"
+        : c.target + (c.type === "speed" ? " km/h" : " s"));
   const eventNum = (c) => String(events.indexOf(c) + 1).padStart(2, "0");
   function card(c) {
     const record = profile.results.get(c.id);
@@ -199,23 +213,33 @@ export function eventBoard(root, scene, state, profile, controls) {
       return;
     }
     const locked = profile.locked(c),
-      record = profile.results.get(c.id);
+      record = profile.results.get(c.id),
+      race = c.type === "race";
     detail.style.setProperty("--ink", eventColor(c));
     detail.innerHTML = `
    <div class="detail-copy"><button type="button" class="all-events">‹ All events</button>
    <div class="event-tag">${icon(symbols[c.type])} ${disciplines[c.type]} · ${c.district}</div>
    <h2>${c.name}</h2>
-   <div class="facts">${metres(c.route.length)} · ${c.route.gates.length} gates · ${c.difficulty ? c.difficulty.toUpperCase() : c.limit ? c.limit + " s" : c.target + (c.type === "speed" ? " km/h" : " s")}</div>
+   <div class="facts">${facts(c)}</div>
    <p>${c.brief}</p>
-   ${c.type === "race" ? '<div class="lineup">' + drivers.map((d) => '<div><i style="background:' + d.color + '"></i><b>' + d.name + "</b><span>" + d.style + "</span></div>").join("") + "</div>" : ""}
-   ${record ? '<div class="prior">' + medal(record.stars) + " Best · " + clock(record.ticks) + "</div>" : ""}
-   </div><div class="detail-actions"><button type="button" class="play-event" ${locked ? "disabled" : ""}>${locked ? "Earn " + (c.unlock - profile.stars()) + " more stars" : c.type === "race" ? "Race now" : "Start job"}</button>
+   ${race ? '<div class="tiers" role="radiogroup" aria-label="Rival difficulty">' + tierNames.map((key) => '<button type="button" role="radio" data-tier="' + key + '" aria-checked="' + (key === tierOf(c)) + '">' + tiers[key].name + "</button>").join("") + "</div>" : ""}
+   ${race ? '<div class="lineup">' + drivers.map((d) => '<div><i style="background:' + d.color + '"></i><b>' + d.name + "</b><span>" + d.style + "</span></div>").join("") + "</div>" : ""}
+   ${record ? '<div class="prior">' + medal(record.stars) + " Best · " + (record.tier && tiers[record.tier] ? tiers[record.tier].name + " · " : "") + clock(record.ticks) + "</div>" : ""}
+   </div><div class="detail-actions"><button type="button" class="play-event" ${locked ? "disabled" : ""}>${locked ? "Earn " + (c.unlock - profile.stars()) + " more stars" : race ? "Race now" : "Start job"}</button>
    <button type="button" class="route-event">Set GPS</button></div>`;
     el(".all-events").onclick = () => {
       filter = 0;
       select(null);
     };
-    el(".play-event").onclick = () => controls.launch(c);
+    for (const button of detail.querySelectorAll("[data-tier]")) {
+      button.onclick = () => {
+        chosen.set(c.id, button.dataset.tier);
+        for (const other of detail.querySelectorAll("[data-tier]"))
+          other.setAttribute("aria-checked", String(other === button));
+        el(".facts").textContent = facts(c);
+      };
+    }
+    el(".play-event").onclick = () => controls.launch(c, tierOf(c));
     el(".route-event").onclick = () => {
       controls.map(false);
       controls.navigate(c.route.at(0), c.name);
@@ -334,14 +358,14 @@ export function eventBoard(root, scene, state, profile, controls) {
       const final = events.find((e) => e.unlock);
       const opened = before < final.unlock && !profile.locked(final);
       result.hidden = false;
-      result.innerHTML = `<small>${c.name} · ${clock(elapsed)}</small>
+      result.innerHTML = `<small>${c.name} · ${run.tier ? tiers[run.tier].name + " · " : ""}${clock(elapsed)}</small>
       <h2>${run.reason || (field ? ord[field.place] + " place" : c.success || "Job complete")}</h2>
       ${medal(run.stars)}
       <p>${opened ? "The City Final unlocked" : run.reason ? c.brief : (earned ? "+" + earned + (earned === 1 ? " star · " : " stars · ") : "") + profile.stars() + " / " + events.length * 3 + " career stars"}</p>
       <div><button type="button" class="again">Retry</button><button type="button" class="next-event">City events</button><button type="button" class="leave-event">Drive</button></div>
       <button type="button" class="watch-run"><svg aria-hidden="true" viewBox="0 0 12 12"><path d="M2 1v10l9-5z"/></svg>Watch replay</button>`;
       el(".watch-run").onclick = controls.watch;
-      el(".again").onclick = () => controls.launch(c);
+      el(".again").onclick = () => controls.launch(c, run.tier);
       el(".next-event").onclick = () => explore(opened ? final : null);
       el(".leave-event").onclick = () => controls.navigate(null, "");
     }

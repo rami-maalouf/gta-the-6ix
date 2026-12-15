@@ -175,11 +175,38 @@ function position(car, point, steer = 0) {
 }
 const lanePosition = (line, side) => (side < 0 ? Math.max(line.left, -2.21) : Math.min(line.right, 2.21));
 
-export function rivalField(course, district, parking = []) {
+// how the rivals drive. each tier scales every driver's own figures: top speed and
+// acceleration set how hard they run the straights, grip and braking set the corners,
+// and pace scales the whole line. the player's car tops out near 54 m/s, so the old
+// caps (28 to 35 m/s) let anyone who kept the car on the road win. tuned against an
+// ideal lap on the player's car, on every city race at once: the fastest rival is at
+// least 12%, 8%, 5% and 2% slower than that ideal on the tightest race, so nightmare
+// needs a near-perfect line to win. the tiers stay in order on every race.
+export const tiers = {
+  rookie: { name: "Rookie", pace: 0.8, top: 1.5, grip: 0.85, brake: 0.85, power: 1 },
+  club: { name: "Club", pace: 0.82, top: 1.6, grip: 0.85, brake: 0.85, power: 1 },
+  pro: { name: "Pro", pace: 0.84, top: 1.6, grip: 0.85, brake: 0.85, power: 1 },
+  nightmare: { name: "Nightmare", pace: 0.88, top: 1.6, grip: 0.85, brake: 0.85, power: 1 },
+};
+export const tierNames = Object.keys(tiers);
+
+// a course's own label sets its default tier, and the player may pick any tier.
+export function tierFor(course) {
+  return tiers[course.difficulty] ?? tiers.club;
+}
+
+export function rivalField(course, district, parking = [], tier = tierFor(course)) {
   const { route } = course;
   const track = racingLine(route, courseEdges(district, parking));
-  const difficulty = { rookie: 0.81, club: 0.91, pro: 1.03 }[course.difficulty] ?? 0.91;
-  const rivals = drivers.map((driver, i) => {
+  const difficulty = tier.pace;
+  const rivals = drivers.map((base, i) => {
+    const driver = {
+      ...base,
+      top: base.top * tier.top,
+      grip: base.grip * tier.grip,
+      brake: base.brake * tier.brake,
+      power: base.power * tier.power,
+    };
     const along = (drivers.length - i) * Math.min(7, route.length / 8),
       edge = track.sample(along);
     const lane = i === 1 ? 1 : -1;

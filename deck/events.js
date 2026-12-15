@@ -1,4 +1,5 @@
 import { place } from "./location.js";
+import { tierNames } from "./rival-drivers.js";
 
 function sightseeing(...ids) {
   return ids.map((id) => {
@@ -282,6 +283,7 @@ export const eventColor = ({ type, unlock }) =>
         ? "#f99ac9"
         : "#ffb975";
 const key = place.key + "/v1/city-events";
+const tierRank = (tier) => tierNames.indexOf(tier) + 1;
 
 export function career(events, storage) {
   const results = new Map();
@@ -298,11 +300,20 @@ export function career(events, storage) {
   }
   const stars = () => Array.from(results.values()).reduce((sum, r) => sum + r.stars, 0);
   const locked = (c) => stars() < (c.unlock || 0);
-  function save({ course, stars, elapsed }) {
+  // more stars win, then a harder rival tier, then a faster time within that tier.
+  function save({ course, stars, elapsed, tier }) {
     const old = results.get(course.id);
-    if (!stars || !elapsed || (old && (old.stars > stars || (old.stars === stars && old.ticks <= elapsed))))
+    const rank = tierRank(tier),
+      oldRank = tierRank(old?.tier);
+    if (
+      !stars ||
+      !elapsed ||
+      (old &&
+        (old.stars > stars ||
+          (old.stars === stars && (oldRank > rank || (oldRank === rank && old.ticks <= elapsed)))))
+    )
       return 0;
-    results.set(course.id, { stars, ticks: elapsed });
+    results.set(course.id, { stars, ticks: elapsed, ...(tier ? { tier } : {}) });
     try {
       storage.setItem(key, JSON.stringify(Object.fromEntries(results)));
     } catch {
@@ -330,10 +341,11 @@ function rating(run, place) {
 }
 
 // the browser clock also advances while the stopped car has no new pose to publish.
-export function eventRun(course) {
+export function eventRun(course, tier) {
   const { route, stops } = course;
   const run = {
     course,
+    tier,
     phase: "grid",
     elapsed: 0,
     passed: 0,

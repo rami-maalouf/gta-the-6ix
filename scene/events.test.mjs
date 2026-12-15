@@ -18,8 +18,8 @@ function sample(run, ticks, metres, input = {}) {
   run.update({ x, z, ticks, speed: 0, slip: 0, impact: 0, ...input }, 3000 + (ticks * 1000) / 60);
 }
 
-function launch(course) {
-  const run = eventRun(course);
+function launch(course, tier) {
+  const run = eventRun(course, tier);
   run.update({ ...course.grid, speed: 0 }, 0);
   sample(run, 0, 0);
   expect(run.phase).toBe("racing");
@@ -328,6 +328,22 @@ test("all sixteen events can be completed for 48 stars without farming retries",
     expect(profile.save(run)).toBe(0);
   }
   expect(profile.stars()).toBe(48);
+});
+
+test("a harder rival tier replaces an easier result with the same stars, and an easier one never replaces it", () => {
+  const data = new Map();
+  const storage = { getItem: (key) => data.get(key), setItem: (key, value) => data.set(key, value) };
+  const profile = career(events, storage);
+  expect(profile.save(finish(launch(queen, "rookie"), 60, 1))).toBe(3);
+  expect(profile.save(finish(launch(queen, "nightmare"), 70, 1))).toBe(0);
+  expect(profile.results.get("queen")).toEqual({ stars: 3, ticks: 4200, tier: "nightmare" });
+  expect(profile.save(finish(launch(queen, "rookie"), 50, 1))).toBe(0);
+  expect(profile.save(finish(launch(queen, "nightmare"), 80, 1))).toBe(0);
+  expect(profile.save(finish(launch(queen, "nightmare"), 40, 2))).toBe(0);
+  expect(profile.results.get("queen")).toEqual({ stars: 3, ticks: 4200, tier: "nightmare" });
+  expect(career(events, storage).results.get("queen").tier).toBe("nightmare");
+  expect(profile.save(finish(launch(queen, "nightmare"), 45, 1))).toBe(0);
+  expect(profile.results.get("queen").ticks).toBe(2700);
 });
 
 test("invalid saves and unavailable storage cannot grant stars or block session progress", () => {
