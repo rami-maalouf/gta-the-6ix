@@ -45,7 +45,8 @@ assert set(places.values()).issubset(reachable)
 assert shapely.covered_by(paths, box(*BOUNDS)).all()
 
 # every visible footprint must leave room for the mapped road and both shoulders.
-x, z, w, d, h, angle = np.array(world["buildings"]).T
+campus = world["campus"]
+x, z, w, d, h, angle = np.array(world["buildings"] + campus["lots"]).T
 assert len(x) >= 90000 and (h > 55).sum() >= 20
 assert np.isfinite([x, z, w, d, h, angle]).all() and min(w.min(), d.min(), h.min()) > 0
 u = w[:, None] * np.array([-0.5, 0.5, 0.5, -0.5])
@@ -57,6 +58,23 @@ assert shapely.within(lots, box(*BOUNDS)).all()
 assert not shapely.intersects(lots, box(*CORE)).any()
 blocked = shapely.STRtree(lots).query(paths, predicate="dwithin", distance=setbacks)
 assert blocked.size == 0
+
+# keep the drop-offs on connected pavement and the quad walk clear of walls.
+street_index = shapely.STRtree(paths)
+obstacles = shapely.STRtree(lots)
+for pin in campus["stops"]:
+    x0, z0, heading = world["driveStarts"][pin]
+    start = Point(x0, z0)
+    assert start.distance(Point(places[pin])) < 90
+    assert any(
+        paths[i].distance(start) <= world["roads"][i][1] / 2 - 1.2
+        for i in street_index.query(start, predicate="dwithin", distance=12)
+    ), pin
+    assert not obstacles.query(start, predicate="dwithin", distance=3).size, pin
+a, b, heading = world["driveStarts"]["University of Calgary"]
+walk = LineString([(a, b), (a + 93 * sin(heading), b - 93 * cos(heading))])
+assert not obstacles.query(walk, predicate="dwithin", distance=2).size
+assert walk.distance(Point(-3376.4, 4686.4)) < 0.1
 
 for pin in ("Rockies · Trans-Canada Highway", "Foothills · Highway 1A"):
     a, b, heading = world["driveStarts"][pin]

@@ -13,7 +13,7 @@ test("the high westbound starts look across the foothills toward the front range
   expect(w - e).toBe(49152);
   const height = (x, z) => grid[Math.round((x - n) / 48) * 1025 + Math.round((w - z) / 48)];
   expect(Math.abs(height(0, 0))).toBeLessThan(45);
-  const drives = Object.entries(world.driveStarts);
+  const drives = Object.entries(world.driveStarts).filter(([name]) => /^(Rockies|Foothills) · /.test(name));
   expect(drives).toHaveLength(2);
   for (const [name, [x, z, heading]] of drives) {
     expect(height(x, z)).toBeGreaterThan(140);

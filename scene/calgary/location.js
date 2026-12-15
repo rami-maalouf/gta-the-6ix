@@ -28,5 +28,6 @@ export const place = {
   surveys: false,
   ghosts: false,
   citySigns,
+  neighborhoods: async (context) => (await import("./campus.js")).campus(context),
   scenery: async (context) => (await import("./rockies.js")).rockies(context),
 };

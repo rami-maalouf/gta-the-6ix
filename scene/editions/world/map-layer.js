@@ -11,8 +11,14 @@ function visibleRoads(index, top, right, bottom, left) {
 }
 
 const generic = /^(local (road|street)|access road|main road|airport access|ramp|interchange|unnamed road)$/i;
-function streetNames(ctx, labels, { w, h, X, Y, scale }) {
-  const occupied = [],
+function streetNames(ctx, labels, { w, h, X, Y, scale, pins = [] }) {
+  // reserve the actual destination labels before placing streets and buildings.
+  const occupied = pins.map(({ start, end, y }) => ({
+      u: (start + end) / 2,
+      v: y,
+      dx: (end - start) / 2,
+      dy: 10,
+    })),
     used = new Set();
   ctx.font = "500 11px system-ui";
   ctx.textAlign = "center";
