@@ -220,6 +220,7 @@ function mount(world) {
       airTraffic(flight, dt, liveAir(flight, dt, conditions.planes));
     }
     const animating = !transit.active && rig.update(subject, dt);
+    if (flight) sound.flightView(rig.cabinView);
     if (view.dataset.camera !== rig.mode) {
       view.dataset.camera = rig.mode;
       label(
@@ -327,6 +328,7 @@ function mount(world) {
     const raw = world.querySelector("[data-testid=flight]")?.textContent || "";
     if (!ready || raw === lastFlight) return false;
     const previous = flight;
+    let relocated = false;
     flight = flightPose(raw, regional?.runways, previous);
     lastFlight = raw;
     if (Boolean(previous) !== Boolean(flight)) {
@@ -365,15 +367,15 @@ function mount(world) {
             50 * Math.max(previous.rate, flight.rate))
       ) {
         airRig?.hide();
+        relocated = true;
         driveMode = "chase";
       }
       if (flight.state === 5 && previous?.state !== 5) sound.crash(previous || flight);
-      if (flight.state === 4 && previous?.state !== 4) sound.beep(true);
       world.dataset.aircraft = flight.jet ? "jet" : "prop";
       world.dataset.airport = flight.airport;
       instruments(flight);
     }
-    sound.update(flight || pose);
+    sound.update(flight || pose, relocated);
     schedule();
     return true;
   }

@@ -1,5 +1,6 @@
 import { audioSettings, createRadio } from "./radio.js";
 import { streetAudio } from "./street-audio.js";
+import { flightMix } from "./flight-audio.js";
 
 export function createAudio(button, signal) {
   let audio,
@@ -34,6 +35,7 @@ export function createAudio(button, signal) {
   let paused = false;
   let current,
     previous,
+    cabin,
     lastShift = -1,
     nextFoot = 0,
     left = false,
@@ -204,8 +206,51 @@ export function createAudio(button, signal) {
     }
     previous = p;
   }
-  function update(p) {
+  function flightView(view) {
+    if (view === cabin) return;
+    cabin = view;
+    // the camera can change even while the plane is parked and its pose is idle.
+    if (current?.verticalSpeed !== undefined) update(current);
+  }
+  function fly(p, before, now) {
+    const mix = flightMix(p, cabin, before);
+    harmonics.gain.setTargetAtTime(1, now, 0.05);
+    motor.frequency.setTargetAtTime(mix.pitch, now, 0.16);
+    bass.frequency.setTargetAtTime(mix.pitch * 0.5, now, 0.18);
+    whine.frequency.setTargetAtTime(mix.pitch * (p.jet ? 4.04 : 2.012), now, 0.12);
+    exhaust.frequency.setTargetAtTime(mix.cutoff, now, 0.18);
+    engine.gain.setTargetAtTime(mix.engine, now, 0.13);
+    road.setTargetAtTime(mix.wind, now, 0.2);
+    intake.setTargetAtTime(mix.intake, now, 0.1);
+    rumble.setTargetAtTime(mix.rumble, now, 0.06);
+    if (p.state !== 4) tyres.setTargetAtTime(0, now, 0.05);
+
+    if (mix.touchdown !== null) {
+      const sink = mix.touchdown;
+      pulse(bump, 0.4 + 0.8 * sink, 0.24);
+      tone(76, 0.028 + 0.055 * sink, now, 0.21);
+      tyrePitch.setValueAtTime(850, now);
+      tyrePitch.exponentialRampToValueAtTime(1540, now + 0.15);
+      pulse(tyres, (0.24 + 0.23 * sink) * mix.exposure, 0.19);
+    } else if (mix.liftoff) {
+      pulse(shoe, 0.23, 0.13);
+    } else if (mix.gearMoved) {
+      pulse(shoe, 0.38, 0.29);
+      pulse(metal, 0.091 * mix.exposure, 0.12);
+    }
+  }
+  function update(p, relocated = false) {
     if (!p) return;
+    const before = current;
+    if (before?.verticalSpeed !== undefined && p.verticalSpeed === undefined) {
+      cabin = undefined;
+      if (audio) rumble.setTargetAtTime(0, audio.currentTime, 0.06);
+    }
+    if (audio && before?.state === 4 && p.state !== 4) {
+      tyres.cancelScheduledValues(audio.currentTime);
+      tyrePitch.cancelScheduledValues(audio.currentTime);
+      tyres.setTargetAtTime(0, audio.currentTime, 0.03);
+    }
     const changed = inCar(current) !== inCar(p);
     if (p.room !== current?.room || (p.verticalSpeed !== undefined && current?.verticalSpeed === undefined)) {
       leaveStreet();
@@ -217,27 +262,12 @@ export function createAudio(button, signal) {
     }
     if (!audio || !settings.enabled || paused || document.hidden) return;
     const now = audio.currentTime;
-    const speed = Math.abs(p.speed);
     if (p.verticalSpeed !== undefined) {
       previous = p;
-      // two blade passes per revolution, a separate low engine note and rushing air.
-      harmonics.gain.setTargetAtTime(1, now, 0.05);
-      const pitch = p.jet ? 62 + 115 * p.throttle : 40 + 60 * p.throttle + Math.min(1, speed / 90) * 5;
-      motor.frequency.setTargetAtTime(pitch, now, 0.16);
-      bass.frequency.setTargetAtTime(pitch * 0.5, now, 0.18);
-      whine.frequency.setTargetAtTime(pitch * (p.jet ? 4.04 : 2.012), now, 0.12);
-      exhaust.frequency.setTargetAtTime(p.jet ? 480 + 870 * p.throttle : 205 + 460 * p.throttle, now, 0.18);
-      engine.gain.setTargetAtTime(
-        p.state === 5 ? 0 : p.jet ? 0.009 + 0.014 * p.throttle : 0.015 + 0.032 * p.throttle,
-        now,
-        0.13,
-      );
-      road.setTargetAtTime(Math.min(0.22, speed * 0.0038), now, 0.2);
-      intake.setTargetAtTime((p.jet ? 0.18 : 0.09) * p.throttle, now, 0.1);
-      tyres.setTargetAtTime(0, now, 0.05);
       lastImpact = 0;
-      return;
+      return fly(p, relocated ? null : before, now);
     }
+    const speed = Math.abs(p.speed);
     motion(p, now, speed);
     // four-stroke firing rate and intake resonate differently in each cabin.
     const sport = p.vehicle === "gt",
@@ -396,6 +426,7 @@ export function createAudio(button, signal) {
   return {
     activate,
     update,
+    flightView,
     toggle,
     crash,
     beep,
