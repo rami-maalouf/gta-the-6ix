@@ -33,10 +33,15 @@ function buildingVertex(style) {
     ${
       toronto
         ? `
-    // the toronto horizon has one uv tile per wall, regardless of height.
+    // use physical storeys in daylight too. darken the base where adjacent
+    // buildings block skylight, without darkening the rooms' own light.
     float wall = abs(normal.x) > .5 ? dims.z : dims.x;
     vec2 count = max(vec2(1.), floor(vec2(wall / 2.6, dims.y / 3.35) + .5));
     vRoomGrid = vec2(uv.x, 1. - uv.y) * count;
+    #ifdef USE_INSTANCING_COLOR
+      if (abs(face) < .5) vColor.rgb = vec3(1., .97, .92) * (.1 + .24 * seed.y);
+      else vColor.rgb *= mix(.66, 1., uv.y);
+    #endif
     `
         : `
     // use the existing repeated six-by-eight window texture, flipped vertically.
@@ -123,21 +128,19 @@ export function attachNightWindows(material, style = "regional") {
         "#include <begin_vertex>",
         "#include <begin_vertex>\n" + buildingVertex(style),
       );
-    // the city texture has sixteen columns and nine rows. line its frames
-    // up with the measured storeys on the horizon as it gets dark.
+    // the wall atlas and the night lights share one grid. the horizontal
+    // faces use matte concrete instead of another instanced roof mesh.
     if (toronto) {
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <map_fragment>",
         `#ifdef USE_MAP
-          vec2 windowUv = vRoomGrid / vec2(16., 9.);
-          if (windowNight >= 1.) {
-            diffuseColor *= texture2D(map, windowUv);
-          } else {
-            vec4 tile = texture2D(map, vMapUv);
-            if (windowNight > .0) tile = mix(tile, texture2D(map, windowUv), windowNight);
-            diffuseColor *= tile;
-          }
+          if (abs(vBuilding.z) < .5) diffuseColor.rgb *= 1. - .7 * windowNight;
+          else diffuseColor *= texture2D(map, vRoomGrid / vec2(16., 9.));
         #endif`,
+      ).replace(
+        "#include <metalnessmap_fragment>",
+        `#include <metalnessmap_fragment>
+        if (abs(vBuilding.z) < .5) { roughnessFactor = .88; metalnessFactor = 0.; }`,
       );
     }
     shader.fragmentShader =

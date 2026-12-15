@@ -1,8 +1,11 @@
 import * as T from "./three.js";
 import { place } from "./location.js";
 import { randomStream } from "./surfaces.js";
-import { skyName, sunlight } from "./time.js";
+import { skyName, smooth, sunlight } from "./time.js";
 import { snowTracks } from "./snow-tracks.js";
+
+// flight weather follows the same ceiling even when the device skips 3d clouds.
+export const cloudBase = 202, cloudTop = 356;
 
 // the same volume moves past the camera in world space. each particle wraps
 // behind a soft boundary so braking and looking around do not restart the storm.
@@ -327,7 +330,8 @@ export function createWeather(scene, renderer, district) {
         if (!signal.aborted) drawClouds = createFlightClouds(scene, renderer, signal);
       }).catch(() => { /* keep the original weather if the optional module is unavailable */ });
     }
-    const above = drawClouds?.(camera, flight, dt, kind, wind) ?? 0;
+    const above = flight && cloudy ? smooth(cloudBase + 15, cloudTop, camera.position.y) : 0;
+    drawClouds?.(camera, flight, dt, kind, wind);
     particles.count = Math.round(particleCount * (1 - above));
     particles.visible = (snow || rain) && particles.count > 0;
     uniforms.snow.value = +snow;

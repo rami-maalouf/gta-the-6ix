@@ -108,14 +108,16 @@ test("fresh tracks stop at teleports, stay put at rest and disappear after thaw"
   });
 });
 
-test("fixed night flights clear the runway haze as they climb and recover after storms", () => {
+test("night flights climb out of storms and descend back into them even without 3d clouds", () => {
   withCanvas(() => {
     const scene = new T.Scene();
     scene.add(new T.DirectionalLight(), new T.HemisphereLight());
     scene.fog = new T.FogExp2(0x1d2c47, 0.00018);
     const camera = new T.PerspectiveCamera();
     const weather = createWeather(scene, { domElement: { clientWidth: 390 } }, { roads: [] });
+    const precipitation = scene.getObjectByName("precipitation");
     const density = (y, kind = "clear") => {
+      camera.position.y = y;
       weather.update(camera, 1 / 60, kind, 23, { y }, null);
       return scene.fog.density;
     };
@@ -125,9 +127,19 @@ test("fixed night flights clear the runway haze as they climb and recover after 
       const runway = density(0);
       const coast = density(510);
       expect(coast).toBeLessThan(runway);
-      expect(density(2500)).toBeLessThan(coast);
+      const cruise = density(2500);
+      expect(cruise).toBeLessThan(coast);
       for (const storm of ["overcast", "rain", "snow"]) {
-        expect(density(2500, storm)).toBeGreaterThan(runway);
+        const below = density(0, storm);
+        expect(below).toBeGreaterThan(runway);
+        expect(precipitation.visible).toBe(storm !== "overcast");
+        const inside = density(285, storm);
+        expect(inside).toBeLessThan(below);
+        expect(inside).toBeGreaterThan(coast);
+        expect(density(2500, storm)).toBeCloseTo(cruise, 10);
+        expect(precipitation.visible).toBeFalse();
+        expect(density(0, storm)).toBe(below);
+        expect(precipitation.visible).toBe(storm !== "overcast");
         expect(density(510)).toBe(coast);
       }
       expect(density(0)).toBe(runway);
@@ -198,7 +210,7 @@ test("a climb clears precipitation without drying the roads and descending resto
   const scene = new T.Scene();
   const sun = new T.DirectionalLight(0xffffff, 4);
   const sky = new T.Mesh(new T.BoxGeometry(), new T.ShaderMaterial({
-    uniforms: { daylight: { value: 1 }, twilight: { value: 0 } },
+    uniforms: { daylight: { value: 1 }, twilight: { value: 0 }, sunDirection: { value: new T.Vector3(0, 1, 0) } },
   }));
   sky.name = place.key + "-sky";
   scene.add(sun, new T.HemisphereLight(), sky);

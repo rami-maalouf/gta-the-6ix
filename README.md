@@ -227,7 +227,7 @@ These are local tours. Starting one ends an active race. **Street** or **Esc** r
 
 ## Flying
 
-Choose **Overcast**, **Rain** or **Snow** in the clock menu and climb through the clouds into sunlight. Rain and snow thin out on the climb and return on descent. The game keeps the original sky while driving, in clear weather and on devices that are already dropping frames. Phones use a smaller cloud image and can fall back to the original weather during flight.
+Choose **Overcast**, **Rain** or **Snow** in the clock menu and climb through the clouds into sunlight. Rain and snow thin out on the climb and return on descent. The game skips 3D clouds while driving and in clear weather. Phones use a smaller cloud image. Even when the game turns off 3D clouds to save memory or keep the frame rate steady, the weather still follows your altitude.
 
 The game recreates the Toronto end of four scheduled Montréal services. It uses example aircraft assignments, which can vary by date. Departures begin on the runway. Choose **Land** to join an inbound service on final approach. The other planes are simulated locally by default. Montréal is outside the playable area.
 

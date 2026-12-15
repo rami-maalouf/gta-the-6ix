@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import * as T from "../deck/three.js";
 import { attachTowerLighting } from "../deck/cn-tower.js";
-import { sunlight } from "../deck/time.js";
+import { skyName, sunlight } from "../deck/time.js";
+import { horizon } from "../deck/horizon.js";
 import { createAerialLights } from "../deck/aerial-lights.js";
 import { attachNightWindows } from "../deck/night-windows.js";
 import { flightSurvey } from "./editions/world/lamp-layout.js";
@@ -128,6 +129,36 @@ test("the toronto survey uses five-byte records and leaves the playable core to 
   for (const count of counts) expect(count).toBeGreaterThan(1000);
 });
 
+test("toronto flight reuses the harbour ripples and draws roofs in the same batch as walls", () => {
+  const scene = new T.Scene(), group = new T.Group();
+  const lake = new T.Mesh(new T.PlaneGeometry(), new T.MeshStandardMaterial({ normalMap: new T.CanvasTexture({}) }));
+  lake.name = "lake";
+  lake.material.onBeforeRender = () => {};
+  const facade = new T.Mesh(new T.BoxGeometry(), new T.MeshStandardMaterial());
+  facade.name = "facade";
+  const sky = new T.Object3D();
+  sky.name = skyName;
+  scene.add(lake, sky, facade);
+  horizon(group, scene, { region: {
+    north: 0, west: 0, step: 8, width: 1, height: 1, tiles: [new T.CanvasTexture({})],
+    buildings: [[1, 1, 20, 40, 15, 0], [3, 1, 13, 20, 10, 0]],
+  } });
+  const water = group.children.find(o => o.material?.name === "open-lake").material;
+  expect(water).not.toBe(lake.material);
+  expect(water.normalMap).toBe(lake.material.normalMap);
+  expect(water.onBeforeRender).toBe(lake.material.onBeforeRender);
+  expect(water.depthWrite).toBeFalse();
+  expect(lake.material.depthWrite).toBeTrue();
+  const batches = group.children.filter(o => o.isInstancedMesh);
+  expect(batches).toHaveLength(1);
+  expect(batches[0].count).toBe(2);
+  const { index, attributes } = batches[0].geometry;
+  expect(index.count).toBe(30);
+  const normals = Array.from(index.array, i => attributes.normal.getY(i));
+  expect(normals.filter(y => y === 1)).toHaveLength(6);
+  expect(normals).not.toContain(-1);
+});
+
 test("facade lighting composes with the original uv layout and stays off in daylight", () => {
   const keys = new Set();
   for (const style of ["regional", "toronto", "gulfglass", "bayglass", "pyramidglass"]) {
@@ -138,7 +169,7 @@ test("facade lighting composes with the original uv layout and stays off in dayl
     const shader = {
       uniforms: {},
       vertexShader: "#include <begin_vertex>",
-      fragmentShader: "#include <map_fragment>\n#include <emissivemap_fragment>",
+      fragmentShader: "#include <map_fragment>\n#include <metalnessmap_fragment>\n#include <emissivemap_fragment>",
     };
     material.onBeforeCompile(shader);
     expect(original).toBeTrue();
@@ -146,6 +177,11 @@ test("facade lighting composes with the original uv layout and stays off in dayl
     night.value = 0.5;
     expect(shader.uniforms.windowNight.value).toBe(0.5);
     expect(shader.vertexShader.includes("instanceMatrix")).toBe(style === "regional" || style === "toronto");
+    if (style === "toronto") {
+      expect(shader.fragmentShader.match(/texture2D\(map,/g)).toHaveLength(1);
+      expect(shader.fragmentShader).toContain("texture2D(map, vRoomGrid");
+      expect(shader.fragmentShader).toContain("metalnessFactor = 0.");
+    }
     keys.add(material.customProgramCacheKey());
     material.dispose();
   }

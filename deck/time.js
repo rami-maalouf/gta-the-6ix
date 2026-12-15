@@ -14,7 +14,7 @@ const radians = Math.PI / 180;
 const latitude = place.latitude * radians;
 const longitude = place.longitude;
 const mix = (a, b, t) => a + (b - a) * t;
-function smooth(a, b, x) {
+export function smooth(a, b, x) {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 }
@@ -86,38 +86,57 @@ function atmosphere(scene, sky, sunDirection, daylight, twilight) {
       uniform vec3 fogColor;
 
       void main() {
+        // at altitude the haze below the horizon is opaque, including
+        // the part of the sky that the lake will cover in the next draw.
+        if (cameraPosition.y >= 160. && vDirection.y <= 0.) {
+          gl_FragColor = vec4(fogColor, 1.);
+          return;
+        }
         vec3 ray = normalize(vDirection);
         vec2 uv = equirectUv(ray);
         // replace the photographed sun with nearby cloud detail.
-        vec3 source = texture2D(clouds, uv).rgb;
+        vec3 source = textureLod(clouds, uv, 0.).rgb;
         float solarPatch = 1.0 - smoothstep(.035, .12, length((uv-vec2(.595, .767)) * vec2(1.4,1.)));
-        source = mix(min(source,vec3(2.0)), texture2D(clouds, uv - vec2(.13, 0.)).rgb, solarPatch);
+        source = min(source,vec3(2.0));
+        if (solarPatch > 0.) {
+          source = mix(source, textureLod(clouds, uv - vec2(.13, 0.), 0.).rgb, solarPatch);
+        }
         float elevation = clamp(ray.y, 0., 1.);
         float horizon = exp(-elevation * 5.);
         float scatter = dot(ray,sunDirection);
         float facing = max(0., scatter);
         float cloud = smoothstep(.09,.8,source.r);
-        vec3 midnight = mix(vec3(.024,.035,.063),vec3(.002,.004,.015),smoothstep(0.,.6,elevation));
-        midnight += cloud * vec3(.007,.009,.015);
-        vec3 blue = mix(midnight,source*1.7,daylight);
-        float rise = pow(facing, 4.);
-        vec3 warm = mix(vec3(.088,.12,.35),vec3(.99,.29,.13),horizon);
-        warm += vec3(1.4,.34,.055)*rise*(.36+horizon);
-        warm *= .68+cloud*.70;
-        warm += vec3(.22,.065,.086)*cloud;
-        vec3 sky = mix(blue,warm,twilight*.89);
-        float sun = 1.0 - smoothstep(.004,.007,length(ray-sunDirection));
-        float glow = pow(facing, 265.) + .27 * pow(facing,18.);
-        vec3 fire = mix(vec3(1.,.39,.095),vec3(1.,.91,.7),daylight);
-        sky += fire * (sun*10. + glow*1.9) * (1.-.58*cloud) * smoothstep(-.06,.04,sunDirection.y);
-        float moon = 1.0 - smoothstep(.006,.008,length(ray+sunDirection));
-        sky += vec3(.82,.89,1.) * (moon*2.5+.066*pow(max(-scatter,0.),320.)) * (1.-cloud*.85);
+        vec3 sky = source * 1.7;
+        if (daylight < 1.) {
+          vec3 midnight = mix(vec3(.024,.035,.063),vec3(.002,.004,.015),smoothstep(0.,.6,elevation));
+          midnight += cloud * vec3(.007,.009,.015);
+          sky = mix(midnight,sky,daylight);
+        }
+        float rise = 0.;
+        if (twilight > 0.) {
+          rise = facing * facing;
+          rise *= rise;
+          vec3 warm = mix(vec3(.055,.116,.26),mix(vec3(.51,.29,.24),vec3(1.08,.35,.10),facing),horizon);
+          warm += vec3(1.4,.34,.055)*rise*(.36+horizon);
+          warm *= .68+cloud*.70;
+          warm += vec3(.22,.065,.086)*cloud;
+          sky = mix(sky,warm,twilight*.89);
+        }
+        if (scatter > 0.) {
+          float sun = 1.0 - smoothstep(.004,.007,length(ray-sunDirection));
+          float glow = pow(facing, 265.) + .27 * pow(facing,18.);
+          vec3 fire = mix(vec3(1.,.39,.095),vec3(1.,.91,.7),daylight);
+          sky += fire * (sun*10. + glow*1.9) * (1.-.58*cloud) * smoothstep(-.06,.04,sunDirection.y);
+        } else {
+          float moon = 1.0 - smoothstep(.006,.008,length(ray+sunDirection));
+          sky += vec3(.82,.89,1.) * (moon*2.5+.066*pow(-scatter,320.)) * (1.-cloud*.85);
+        }
         gl_FragColor = vec4(sky,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         // meet the lake and distant city at the same fog colour, even as weather changes.
         float airborne = smoothstep(25., 160., cameraPosition.y);
-        float haze = airborne * (1. - smoothstep(-.01, .075, ray.y));
+        float haze = airborne * (1. - smoothstep(0., .075 - .043 * rise * twilight, ray.y));
         gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, haze);
       }
     `,
@@ -584,7 +603,7 @@ export function createTime(scene, renderer, sky, street, district) {
     ground = new T.Color(0xb3a798);
   const overcast = new T.Color(0xdf9e92);
   const fogDay = new T.Color(0xc5d7e8),
-    fogAir = new T.Color(0xbcbec9);
+    fogAir = new T.Color(0xbdcede);
   let lastHour, lastMode, lit;
   function update(pose, hour, flight, broken = "") {
     const { x, z } = flight || pose;
@@ -611,7 +630,8 @@ export function createTime(scene, renderer, sky, street, district) {
       desired.set(s.x, Math.max(0.06, s.y), s.z).normalize();
     }
     // fade the small street shadow map before its moving edges are visible from above.
-    sun.shadow.intensity = flight ? 1 - smooth(70, 210, flight.y) : 1;
+    const diffuse = pose.sky === "overcast" || pose.sky === "rain" || pose.sky === "snow";
+    sun.shadow.intensity = (diffuse ? 0.2 : 1) * (flight ? 1 - smooth(70, 210, flight.y) : 1);
     if (
       (sun.shadow.intensity > 0 && Math.hypot(x - sun.target.position.x, z - sun.target.position.z) > 125) ||
       (sun.intensity > 0 && shadowDirection.distanceToSquared(desired) > 0.00022)

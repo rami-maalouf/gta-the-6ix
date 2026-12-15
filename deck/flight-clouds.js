@@ -1,12 +1,7 @@
 import * as T from "./three.js";
 import { mobile } from "./mobile.js";
-import { skyName } from "./time.js";
-
-const base = 202, top = 356;
-const smooth = (a, b, x) => {
-  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
+import { skyName, smooth } from "./time.js";
+import { cloudBase as base, cloudTop as top } from "./weather.js";
 
 // measure actual frame delivery, including the city, before reserving any gpu memory.
 // one bad frame (loading, a camera switch) should not change the weather.
@@ -67,6 +62,7 @@ const march = `
   varying vec3 ray;
   uniform highp sampler3D field;
   uniform vec2 drift;
+  uniform vec3 sunDirection;
   uniform int steps;
   uniform float clearance;
   uniform float thickness;
@@ -94,6 +90,10 @@ const march = `
       distanceM += stride;
     }
     float alpha = 1. - remaining;
+    // a low sun brightens translucent edges facing the light. reuse the
+    // integrated opacity rather than tracing a second ray through the field.
+    float facing = max(0., dot(dir, sunDirection));
+    light = mix(light, alpha, facing * facing * facing * (1. - .65 * alpha) * smoothstep(-.08, .06, sunDirection.y));
     float d = depth / max(alpha, .001);
     float fade = 1. - smoothstep(range * .40, range, d);
     gl_FragColor = vec4(light, alpha * d / (d + 600.), 0., alpha) * fade;
@@ -128,6 +128,7 @@ function makeLayer(scene, renderer, field, camera) {
   const geometry = new T.PlaneGeometry(2, 2);
   const uniforms = {
     field: { value: field }, drift: { value: new T.Vector2(0.28, 0.235) },
+    sunDirection: sky.sunDirection,
     steps: { value: 0 }, clearance: { value: 0 }, thickness: { value: 0 },
   };
   const lighting = {
@@ -204,15 +205,14 @@ export function createFlightClouds(scene, renderer, signal) {
         else layer = makeLayer(scene, renderer, field, camera);
       }).catch(() => { /* the existing sky also works offline */ });
     }
-    if (!layer) return 0;
+    if (!layer) return;
     if (!tier) {
       layer.dispose();
       layer = null;
-      return 0;
+      return;
     }
     strength = Math.min(1, strength + dt * 1.8);
     const amount = strength * smooth(120, 195, flight.y);
     layer.draw(camera, flight, dt, kind, tier, amount, wind);
-    return amount * smooth(base + 15, top, camera.position.y);
   };
 }

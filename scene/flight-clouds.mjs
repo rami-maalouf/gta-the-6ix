@@ -47,5 +47,6 @@ export function cloudVolume() {
 
 if (import.meta.main) {
   const target = new URL("../deck/materials/flight-clouds.bin.gz", import.meta.url);
-  await Bun.write(target, Bun.gzipSync(cloudVolume(), { level: 9 }));
+  // level 8 produces a smaller file than level 9 for this interleaved field.
+  await Bun.write(target, Bun.gzipSync(cloudVolume(), { level: 8 }));
 }

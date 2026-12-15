@@ -495,8 +495,13 @@ export function applyMaterials(model, maps, citySigns) {
     // paint follows the aggregate roughness but stays visible against dark pavement
     settings[key].color = new T.Color(settings[key].color).multiplyScalar(4.8);
   }
-  for (const key of ["entryglass", "stadiumglass", "door", "balcony", "facade", "sand", "slate"]) {
-    settings[key] = { map: windows(key), metalness: 0.65, roughness: 0.115, envMapIntensity: 1.15 };
+  // the generic wall tiles combine masonry and glass. reserve the sharpest
+  // reflections for uninterrupted glazing and polished entry doors.
+  for (const [key, metalness, roughness] of [
+    ["entryglass", .52, .14], ["stadiumglass", .52, .14], ["door", .45, .18],
+    ["balcony", .19, .43], ["facade", .32, .3], ["sand", .08, .61], ["slate", .23, .39],
+  ]) {
+    settings[key] = { map: windows(key), metalness, roughness, envMapIntensity: 1.15 };
   }
   const sprayTime = { value: 0 };
   if (citySigns) citySigns(settings);

@@ -378,7 +378,7 @@ export function createAirfield(scene, district, maps, airports) {
       animate = (p, t, clock) => {
         const dark = sunlight(clock).lights;
         for (const update of fields) update(p, t, dark);
-        updateHorizon(t, dark, p);
+        updateHorizon(dark, p);
       };
     }
     animate(pose, dt, hour);
