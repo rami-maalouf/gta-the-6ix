@@ -247,7 +247,7 @@ function ensign(group) {
   }
   const cloth = flag.finish(group);
   cloth.position.set(0, 13.5, 10);
-  group.userData.animate = (_, speed, time) => {
+  return (speed, time) => {
     cloth.rotation.y = -0.45 - speed * 0.47 + 0.09 * Math.cos(time * 4.3);
     cloth.rotation.z = -0.23 + speed * 0.18 + 0.04 * Math.sin(time * 5);
   };
@@ -257,6 +257,19 @@ function ferry(group) {
   group.userData.helm = [0, 8.7, -14.8];
   const body = parts();
   const { box, tube, add } = body;
+  // each vertical strip shades a pane from the sill up to the overhead lights.
+  // keep these on the actual surfaces so the bridge, rails and frames occlude them.
+  const glow = parts();
+  const strips = [
+    ["#483221", "#ecba7e"], ["#392a22", "#c99564"], ["#654736", "#f8d69e"],
+    ["#231d19", "#69482d"], ["#ff0a04"], ["#02ff84"], ["#fffadf"], ["#ffc983"],
+  ];
+  function lit(strip, paint, x, y, z, w, h, d) {
+    const shape = new T.BoxGeometry(w, h, d);
+    const uv = shape.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (strip + 0.5) / strips.length, 0.08 + uv.getY(i) * 0.84);
+    glow.add(paint, shape, x, y, z);
+  }
   const wood = 0x995532;
   // a rounded deck at both ends allows the same landing manoeuvre in reverse.
   const half = [[0, 5.3, 1.57], [14, 5.3, 1.57], [16.4, 5.1, 1.57], [17.75, 4.59, 1.57],
@@ -278,7 +291,7 @@ function ferry(group) {
   for (const s of sides) {
     for (let i = -10; i <= 10; i++) {
       const z = i * 1.54;
-      box(glass, s * 4.92, 3, z, 0.064, 1.21, 1.24);
+      lit(Math.abs(i) % 3, glass, s * 4.92, 3, z, 0.064, 1.21, 1.24);
       box(steel, s * 4.966, 3.31, z, 0.045, 0.065, 1.24);
       box(ivory, s * 5, 7.653, z, 0.064, 1.07, 0.064);
       box(ivory, s * 5, 5.77, z, 0.112, 2.16, 0.112);
@@ -287,7 +300,8 @@ function ferry(group) {
       for (const end of sides) box(steel, s * 4.28, 4.906, i * 4.11 + end * 1.29, 0.475, 0.38, 0.11);
       box(wood, s * 4.28, 5.11, i * 4.11, 0.52, 0.1, 3.38);
       box(wood, s * 4.49, 5.4, i * 4.11, 0.097, 0.48, 3.38);
-      box(glass, i * 1.28, 3, s * 16.98, 1.014, 1.19, 0.074);
+      lit(Math.abs(i) % 3, glass, i * 1.28, 3, s * 16.98, 1.014, 1.19, 0.074);
+      lit(7, ivory, s * 4.78, 6.738, i * 4.62 + 0.77, 0.224, 0.13, 0.84);
     }
     for (const h of [5.18, 5.75, 7.648, 8.161]) {
       const rail = h === 8.161 ? wood : ivory;
@@ -301,7 +315,7 @@ function ferry(group) {
 
     // twin wheelhouses with wraparound glazing, roof trim and a signal mast
     box(ivory, 0, 8.29, s * 12.63, 5.62, 2.39, 4.02);
-    box(glass, 0, 8.686, s * 12.63, 5.7, 1.262, 4.095);
+    lit(3, glass, 0, 8.686, s * 12.63, 5.7, 1.262, 4.095);
     box(navy, 0, 9.443, s * 12.63, 6.22, 0.28, 4.62);
     box(ivory, 0, 9.62, s * 12.63, 6.25, 0.092, 4.65);
     for (let k = -2; k <= 2; k++) {
@@ -309,6 +323,11 @@ function ferry(group) {
     }
     tube(ivory, [0, 7.1, s * 10], [0, 13.68, s * 10], 0.121, 0.066);
     box(steel, 0, 11.8, s * 10, 3.34, 0.105, 0.13);
+    // masthead lights and screened port and starboard lights above the helm
+    lit(6, ivory, 0, 13.8, s * 10, 0.255, 0.26, 0.255);
+    lit(s < 0 ? 4 : 5, s < 0 ? red : 0x11965e, s * 2.96, 9.806, -14.23, 0.31, 0.298, 0.33);
+    box(navy, s * 2.96, 9.85, -14.042, 0.38, 0.416, 0.05);
+    box(navy, s * 2.776, 9.85, -14.23, 0.056, 0.416, 0.42);
     // outboard life raft cradles and skylights on the promenade roof
     box(steel, 0, 7.34, s * 5.7, 2.4, 0.39, 3.1);
     for (const x of sides) box(glass, x * 0.575, 7.55, s * 5.7, 1.085, 0.038, 2.8);
@@ -345,8 +364,27 @@ function ferry(group) {
   tube(navy, [0, 9.84, 0], [0, 10.67, 0], 1.21, 1.15, 24);
   for (const s of sides) tube(black, [0.5 * s, 10.57, 0], [0.5 * s, 11.25, 0], 0.3);
   body.finish(group);
-  if (typeof document !== "undefined") nameboards(group);
-  ensign(group);
+  const lights = glow.finish(group).material;
+  if (typeof document !== "undefined") {
+    nameboards(group);
+    lights.emissiveMap = canvasMap(128, 16, (ctx, width, height) => {
+      const span = width / strips.length;
+      strips.forEach(([bottom, top = bottom], i) => {
+        const shade = ctx.createLinearGradient(0, 0, 0, height);
+        shade.addColorStop(0, bottom);
+        shade.addColorStop(1, top);
+        ctx.fillStyle = shade;
+        ctx.fillRect(i * span, 0, span, height);
+      });
+    });
+    lights.emissive.setHex(0xffffff);
+    lights.emissiveIntensity = 0;
+  }
+  const flutter = ensign(group);
+  group.userData.animate = (_, speed, time, darkness = 0) => {
+    flutter(speed, time);
+    lights.emissiveIntensity = 1.65 * darkness;
+  };
 }
 
 export function createWatercraftModel(kind) {
@@ -359,6 +397,7 @@ export function createWatercraftModel(kind) {
       if (!node.isMesh) return;
       node.geometry.dispose();
       node.material.map?.dispose();
+      if (node.material.emissiveMap !== node.material.map) node.material.emissiveMap?.dispose();
       node.material.dispose();
     });
   };
