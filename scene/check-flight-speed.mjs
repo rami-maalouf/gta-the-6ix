@@ -48,9 +48,18 @@ try {
   await key.press("]");
   await key.press("6");
   await rate(4);
+  await key.press("0");
+  await rate(1);
   await key.down("w");
-  await page.waitForFunction(() => plane()[9] === 1 && plane()[6] > 2);
+  await page.waitForFunction(() => plane()[9] === 1);
+  await press(toggle);
+  // a second down without a release produces the browser's auto-repeat event.
+  await key.down("w");
+  assert.equal(await panel.isVisible(), true);
+  await press(panel.locator('[data-rate="4"]'));
   await rate(4);
+  assert.equal(await panel.isVisible(), false);
+  await page.waitForFunction(() => plane()[7] > 0.99 && plane()[6] > 2, null, { timeout: 3000 });
   await shot("rolling");
   await page.waitForFunction(() => plane()[1] > 100 && plane()[15] === 20, null, { timeout: 15000 });
   await key.up("w");
@@ -67,10 +76,21 @@ try {
     ["1×", "2×", "4×", "8×", "10×", "20×"],
   );
   await shot("options");
+  await key.down("a");
+  await key.down("a");
+  assert.equal(await panel.isVisible(), true);
   await press(panel.locator('[data-rate="4"]'));
   await rate(4);
+  await page.waitForFunction(() => plane()[5] < -0.15, null, { timeout: 2000 });
+  await key.up("a");
   await key.press("0");
   await rate(1);
+  await press(toggle);
+  await key.press("Escape");
+  assert.equal(await panel.isVisible(), false);
+  await press(toggle);
+  await page.mouse.click(20, 220);
+  assert.equal(await panel.isVisible(), false);
   if (touch) await page.setViewportSize({ width: 844, height: 390 });
   await key.press("c");
   await page.locator('.road-view[data-camera="driver"]').waitFor();

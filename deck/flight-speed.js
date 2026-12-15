@@ -57,7 +57,10 @@ export function createFlightSpeed(box, signal, selectRate) {
   world.addEventListener(
     "keydown",
     (event) => {
-      if (panel.hidden || event.key === "Tab" || event.key === "Enter" || event.key === "Shift") return;
+      // keep continuous controls on the canvas while the pilot picks a speed.
+      if (panel.hidden || event.repeat || ["Tab", "Enter", "Shift"].includes(event.key)) return;
+      if (event.code.startsWith("Arrow") || ["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "Space"].includes(event.code))
+        return;
       if (event.key === "Escape") {
         event.stopPropagation();
         world.focus({ preventScroll: true });
