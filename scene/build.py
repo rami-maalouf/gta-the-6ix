@@ -1572,7 +1572,9 @@ def streets():
 
 
 def waterfront():
-    ground = rectangle(-4800, -3000, 2100, 4100)
+    # the street base must end where the shore survey ends. beyond it the
+    # regional map already supplies land, open water and the toronto islands.
+    ground = rectangle(-4800, city.shore[0][1], 2100, city.shore[-1][1])
     surface("path", ground.difference(city.lake), -0.055, 3.5)
     surface("lake", ground.intersection(city.lake), -1.22)
     quay = LineString(city.shore).intersection(city.extent.buffer(60))
