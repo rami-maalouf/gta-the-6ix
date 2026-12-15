@@ -1,4 +1,5 @@
 import { flightAirline } from "./airlines.js";
+import { approachPrompt, finalApproach, runwayGeometry, runwayTrack } from "./approach.js";
 import { mobile } from "./mobile.js";
 import { place } from "./location.js";
 import { tapKey } from "./drive-controls.js";
@@ -105,14 +106,13 @@ export function createInstruments(view, signal) {
     const phone = view.dataset.controls === "phone";
     const powerHint = phone ? "Slide throttle up" : pad ? "Hold RT / R2" : null;
     set(wheels, p.gear >= 0.5 ? "Gear down" : "Gear up");
-    const strip = strips[p.runway];
-    const { along, cross, aligned } = positionOnStrip(p, strip);
-    const inbound = aligned && Math.abs(cross) < 90;
+    const approach = finalApproach(p, strips);
+    const { strip, runway, along, cross, alignment } = approach ?? runwayTrack(p, strips[p.runway]);
+    const inbound = alignment > 0.92 && Math.abs(cross) < 90;
     if (!previous || previous.jet !== p.jet || p.state === 0) arriving = false;
     if (p.state === 2 && along < 0 && inbound && p.y < 110 && p.verticalSpeed < 0) arriving = true;
     if (p.state === 4) arriving = true;
     const site = strip.code;
-    const runway = strip.name.split("/")[0];
     const coastal = inbound && p.state === 2 && p.y < 530 && place.approachView?.(runway, -along);
     const scheduled = site === (p.jet ? "YYZ" : "YTZ");
     const number = p.jet ? (arriving ? "AC 403" : "AC 402") : arriving ? "PD 2458" : "PD 2457";
@@ -126,7 +126,7 @@ export function createInstruments(view, signal) {
         ? arriving
           ? "YUL → " + site
           : site + " → YUL"
-        : coastal
+        : coastal || approach
           ? site + " · Runway " + runway
           : site + " · Free flight",
     );
@@ -165,7 +165,7 @@ export function createInstruments(view, signal) {
     if (p.turnback) return notice("Turning back", "Edge of flight area");
     if (p.state === 0)
       return notice(
-        strip.airport + " · " + runway,
+        (place.regional ? site : site === "YTZ" ? "Billy Bishop" : "Pearson") + " · " + runway,
         (powerHint || (touch.matches ? "Push the stick up" : "Hold W")) + " to take off",
       );
     if (p.state === 1 || p.state === 4)
@@ -174,17 +174,10 @@ export function createInstruments(view, signal) {
         p.throttle < 0.6 ? "Increase throttle" : p.jet ? "Liftoff at 256 km/h" : "Liftoff at 209 km/h",
       );
     if (coastal && p.y >= 140 && p.verticalSpeed < 0) return notice(place.city + " coast", coastal);
-    const approaching =
-      along < 220 && inbound && p.y < 140 && (p.verticalSpeed < 0 || (coastal && p.verticalSpeed === 0));
-    if (approaching)
-      return notice(
-        "Final approach · " + runway,
-        pad
-          ? "Hold B / Circle through touchdown"
-          : phone || touch.matches
-            ? "Hold Brake through touchdown"
-            : "Hold Space through touchdown",
-      );
+    if (approach) {
+      const controls = pad ? "pad" : phone || touch.matches ? "touch" : "keys";
+      return notice(...approachPrompt(approach, controls));
+    }
     if (p.y >= (place.regional ? 7999 : 1599))
       return notice("Altitude limit", place.regional ? "8,000 m" : "1,600 m");
     if (p.y < 95 && !inbound && p.x < 510)
@@ -201,26 +194,9 @@ export function createInstruments(view, signal) {
     notice("");
   }
   render.setAirports = (sites) => {
-    strips = sites.flatMap((s) =>
-      s.runways.map((r) => ({
-        ...r,
-        code: s.code,
-        airport: place.regional ? s.code : s.code === "YTZ" ? "Billy Bishop" : "Pearson",
-      })),
-    );
+    strips = runwayGeometry(sites);
   };
   return render;
-}
-
-function positionOnStrip(p, { points: [[x, z], [x2, z2]] }) {
-  const len = Math.hypot(x2 - x, z2 - z),
-    dx = (x2 - x) / len,
-    dz = (z2 - z) / len;
-  return {
-    along: (p.x - x) * dx + (p.z - z) * dz,
-    cross: (p.z - z) * dx - (p.x - x) * dz,
-    aligned: Math.sin(p.heading) * dx - Math.cos(p.heading) * dz > 0.92,
-  };
 }
 
 export const flightBounds = [-14400, -8800, 8600, 25700];
@@ -230,6 +206,7 @@ export function flightChart(button, atlas, bounds, region) {
   const canvas = button.querySelector("canvas"),
     ctx = canvas.getContext("2d");
   const address = button.querySelector(".street");
+  const strips = runwayGeometry(region.airports);
   const [north, east, south, west] = bounds;
   const [airNorth, airEast, airSouth, airWest] = flightBounds;
   const airWidth = airWest - airEast,
@@ -373,17 +350,15 @@ export function flightChart(button, atlas, bounds, region) {
     if (camera) explorer.paint(ctx);
     else label("N", w - 19, 24);
     if (full) label("Simulated traffic", w / 2, h - 24);
-    const site = region.airports[p.runway >= 2 ? 1 : 0];
-    const runway = site.runways[p.runway >= 2 ? p.runway - 2 : p.runway];
-    const [[a, b], [c, d]] = runway.points;
-    const dx = (a + c) / 2 - p.x,
-      dz = (b + d) / 2 - p.z;
+    const { strip, runway } = finalApproach(p, strips) ?? runwayTrack(p, strips[p.runway]);
+    const dx = strip.x + (strip.dx * strip.length) / 2 - p.x,
+      dz = strip.z + (strip.dz * strip.length) / 2 - p.z;
     const dist = Math.hypot(dx, dz);
     const title =
-      site.code +
+      strip.code +
       " · " +
-      (dist < Math.hypot(a - c, b - d) / 2 + 100
-        ? "RWY " + runway.name.split("/")[0]
+      (dist < strip.length / 2 + 100
+        ? "RWY " + runway
         : bearing(Math.atan2(dx, -dz)) + " " + (dist / 1000).toFixed(1) + " km");
     if (address.textContent !== title) address.textContent = title;
   };

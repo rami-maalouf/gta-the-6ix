@@ -245,9 +245,27 @@ try {
     await page.getByTestId("relaunch").click();
     await phase(page, 0);
     await camera(page, "chase");
+    // bank off the centreline, then restart the approach for a normal landing.
     await key.press("l");
     await phase(page, 2);
     await key.down("Space");
+    await key.down("d");
+    await page.waitForFunction(
+      () => Number(document.querySelector("[data-testid=flight]").textContent.split(",")[5]) > 0.2,
+      null,
+      { timeout: 2500 },
+    );
+    await key.up("d");
+    const message = page.locator(".flight-message");
+    await message.getByText("Tap A to bank left").waitFor({ timeout: 2500 });
+    await shot(page, "approach-drift");
+    await key.up("Space");
+    await key.press("x");
+    await phase(page, 0);
+    await key.press("l");
+    await phase(page, 2);
+    await key.down("Space");
+    await message.getByText("Hold Space through touchdown").waitFor({ timeout: 2500 });
     await shot(page, "approach");
     assert.match(await page.locator(".service").innerText(), /PD 2458/);
     await phase(page, 4, 46500);
