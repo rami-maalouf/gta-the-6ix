@@ -8,6 +8,8 @@ const icons = {
   races: "M4 21V4c6-5 10 5 16 0v10c-6 5-10-5-16 0M4 9c6-5 10 5 16 0M9 3v10m6-8v10",
   garage: "M2 11V7l10-5 10 5v4M4 18v3m16-3v3M3 18v-4l2-2 2-4h10l2 4 2 2v4zM5 12h14M6 15h2m8 0h2",
   fly: "M10 9l1-6q1-2 2 0l1 6 8 5v2l-8-2v4l2 2v2l-4-1-4 1v-2l2-2v-4l-8 2v-2z",
+  ski: "M3 12h6l3-4h4l5 3-5 5H7zM10 5h3l1 3M2 20q2-2 5 0t5 0 5 0 5 0",
+  ferry: "M5 17l-2-5 9-3 9 3-2 5M6 11V5h12v6M10 5V2h4v3M12 9v8M2 20q2-2 5 0t5 0 5 0 5 0",
   transit: "M5 16V6q0-3 3-3h8q3 0 3 3v10q0 2-2 2H7q-2 0-2-2ZM5 11h14M8 14h1m6 0h1M9 18l-3 4m9-4 3 4M12 3v8",
   car: "M3 20v-7l6-9h12v16zM3 13h18m-6 3h2",
   atlas: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2q-9 10 0 20 9-10 0-20Z",
@@ -23,7 +25,7 @@ function icon(name) {
   return '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + icons[name] + '"/></svg>';
 }
 
-export function quickMenu(world, view, { signal, focus, change, ready, online, dismissPanels }) {
+export function quickMenu(world, view, { signal, focus, change, ready, online, dismissPanels, launch }) {
   const trigger = document.createElement("button");
   trigger.className = "quick-menu";
   trigger.type = "button";
@@ -69,7 +71,7 @@ export function quickMenu(world, view, { signal, focus, change, ready, online, d
     }
     grid.replaceChildren();
     function item(name, label, selector, key, unavailable) {
-      const target = world.querySelector(selector);
+      const target = typeof selector === "string" ? world.querySelector(selector) : selector;
       if (!target || (target.hidden && !unavailable)) return;
       const action = document.createElement("button");
       action.type = "button";
@@ -88,7 +90,8 @@ export function quickMenu(world, view, { signal, focus, change, ready, online, d
       }
       action.onclick = () => {
         close();
-        target.click();
+        if (typeof target === "function") target();
+        else target.click();
       };
       grid.append(action);
     }
@@ -97,6 +100,10 @@ export function quickMenu(world, view, { signal, focus, change, ready, online, d
     const racing = !view.querySelector(".timing").hidden;
     if (!walking) item("garage", "Garage", ".vehicle-choice", "V", racing ? "After race" : "Stop to open");
     item("fly", "Fly", "[data-testid=plane]", "F");
+    if (launch && !racing) {
+      item("ski", "Jet ski", () => launch("ski"), "U");
+      item("ferry", "Island ferry", () => launch("ferry"), "Shift U");
+    }
     if (world.dataset.near !== "false") item("car", walking ? "Get in" : "Get out", "[data-testid=interact]", "E");
     if (place.regional) {
       item("atlas", "Atlas", ".journey-open", "O");

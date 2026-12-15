@@ -1,16 +1,17 @@
 import { test } from "bun:test";
 import assert from "node:assert/strict";
 import { createHarbour, limits } from "../deck/harbour.js";
+import { quay, island } from "../deck/seamanship.js";
 
 const district = await Bun.file(new URL("../deck/district.json", import.meta.url)).json();
 const { edges, contact } = createHarbour(district);
 
 test("a full ferry clears both berths and the street survey seam on the direct crossing", () => {
-  const dx = 1870 - 154, dz = -1190 + 1350;
+  const dx = island.x - quay.x, dz = island.z - quay.z;
   const length = Math.hypot(dx, dz);
-  // sweep the entire keel, including 14 m fore and aft, with the widest probe.
-  for (let s = -14; s <= length + 14; s += 0.3) {
-    assert.equal(contact(154 + s * dx / length, -1350 + s * dz / length, 6), null);
+  // sweep the entire keel, including the end caps, with the widest probe.
+  for (let s = -14.6; s <= length + 14.6; s += 0.3) {
+    assert.equal(contact(quay.x + s * dx / length, quay.z + s * dz / length, 6), null);
   }
 });
 
@@ -26,8 +27,8 @@ test("the course is closed and leaves the static ferries and finger piers outsid
     }
     return inside;
   }
-  assert.ok(navigable(154, -1350));
-  assert.ok(navigable(1870, -1190));
+  assert.ok(navigable(quay.x, quay.z));
+  assert.ok(navigable(island.x, island.z));
   const { piers } = await Bun.file(new URL("./toronto.json", import.meta.url)).json();
   for (const pier of piers) {
     for (const [x, east] of pier) assert.ok(!navigable(x, -east));

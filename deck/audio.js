@@ -40,7 +40,7 @@ export function createAudio(button, signal) {
     nextFoot = 0,
     left = false,
     lastHorn = -1;
-  const inCar = (p) => p && !p.walking && p.verticalSpeed === undefined;
+  const inCar = (p) => p && !p.walking && p.verticalSpeed === undefined && !p.kind;
 
   function init() {
     audio = new AudioContext();
@@ -242,7 +242,7 @@ export function createAudio(button, signal) {
   function update(p, relocated = false) {
     if (!p) return;
     const before = current;
-    if (before?.verticalSpeed !== undefined && p.verticalSpeed === undefined) {
+    if ((before?.verticalSpeed !== undefined || before?.kind) && p.verticalSpeed === undefined && !p.kind) {
       cabin = undefined;
       if (audio) rumble.setTargetAtTime(0, audio.currentTime, 0.06);
     }
@@ -262,6 +262,25 @@ export function createAudio(button, signal) {
     }
     if (!audio || !settings.enabled || paused || document.hidden) return;
     const now = audio.currentTime;
+    if (p.kind) {
+      // reuse the engine and noise bands so leaving the harbour leaves no audio graph behind.
+      previous = null;
+      const ferry = p.kind === "ferry";
+      const power = p.throttle * 0.58 + p.pace * 0.42;
+      const pitch = ferry ? 42 + power * 27 : 69 + power * 202;
+      const wash = p.pace * (1 + Math.abs(p.steer) * 0.32 + Math.sin(p.time * 4) * 0.13);
+      motor.frequency.setTargetAtTime(pitch, now, 0.08);
+      bass.frequency.setTargetAtTime(pitch * 0.5, now, 0.08);
+      whine.frequency.setTargetAtTime(pitch * (ferry ? 1.02 : 2.04), now, 0.09);
+      harmonics.gain.setTargetAtTime(ferry ? 0.63 : 0.28, now, 0.1);
+      exhaust.frequency.setTargetAtTime(ferry ? 156 : 210 + power * 664, now, 0.12);
+      engine.gain.setTargetAtTime((ferry ? 0.026 : 0.011) + power * 0.028, now, 0.1);
+      road.setTargetAtTime(0.033 + wash * 0.21, now, 0.1);
+      intake.setTargetAtTime(wash * 0.15, now, 0.1);
+      rumble.setTargetAtTime(ferry ? 0.12 + power * 0.14 : 0.03, now, 0.1);
+      tyres.setTargetAtTime(0, now, 0.04);
+      return;
+    }
     if (p.verticalSpeed !== undefined) {
       previous = p;
       lastImpact = 0;

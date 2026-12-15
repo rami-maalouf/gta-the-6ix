@@ -65,7 +65,8 @@ const levels = {
   garage: [-8000, -8000, 0, 0, 0],
   lobby: [-8200, -8200, 0, 0, 0],
   roof: [-8400, 105, 122.32, -91, 0.87],
-  island: [-8600, 2060, 1, -1190, Math.PI / 2],
+  // the promenade starts 39 metres in front of its origin, at the playable quay.
+  island: [-8600, 1939, 1, -1190, Math.PI / 2],
 };
 
 if (site) {
@@ -110,7 +111,8 @@ export function createPlaces(view, scene, camera, cars, controls) {
     serial = 0,
     outdoor = false,
     cached,
-    crossing = 0;
+    crossing = 0,
+    landed = false;
   function prompt(action, note) {
     const key = current + "/" + action + "/" + note;
     if (cached === key) return;
@@ -130,6 +132,10 @@ export function createPlaces(view, scene, camera, cars, controls) {
     if (!room || dock.hidden || view.classList.contains("event-map") || races.open) return;
     clock.close();
     if (!current) races.suspend();
+    request(room);
+  }
+  function request(room) {
+    landed = room === "landing";
     const field = document.querySelector('[data-testid="place-input"]');
     field.value = room + "," + ++serial;
     field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -147,6 +153,7 @@ export function createPlaces(view, scene, camera, cars, controls) {
         e.metaKey ||
         e.ctrlKey ||
         !world.contains(e.target) ||
+        world.dataset.watercraft ||
         dock.hidden ||
         view.querySelector(".garage:not([hidden])") ||
         (site && document.querySelector("dialog[open]"))
@@ -198,7 +205,7 @@ export function createPlaces(view, scene, camera, cars, controls) {
     }
     const model = layers.get(room);
     model.group.visible = true;
-    if (room === "island") crossing = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 5.5;
+    if (room === "island") crossing = landed || matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 5.5;
   }
 
   const broken = world.querySelector('[data-testid="broken"]');
@@ -268,6 +275,7 @@ export function createPlaces(view, scene, camera, cars, controls) {
   }
   return {
     update,
+    land: () => request("landing"),
     dispose() {
       dock.remove();
       css.remove();

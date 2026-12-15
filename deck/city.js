@@ -12,7 +12,7 @@ import { mapExplorer } from "./map-explorer.js";
 import { districtArrivals } from "./road-arrival.js";
 import { carriageways } from "./carriageways.js";
 import { quickMenu } from "./quick-menu.js";
-import { journey, startGrid, setPaused } from "./drive-controls.js";
+import { journey, startGrid, setPaused, setGridHold } from "./drive-controls.js";
 import { controllers } from "./controllers.js";
 import { pauseMenu } from "./pause.js";
 import * as T from "./three.js";
@@ -84,6 +84,7 @@ function mount(world) {
   const sound = createAudio(el(".sound"), signal);
   let walkers, wildlife, raccoons, transit, weather, places, garage, regional;
   let initialTrip, pendingArrival, online;
+  let boat, launch;
   let renderer, rig, drag, frame, timer, lighting, drawMap, bounds, trees, races, props, parking, parked, stream;
   let broken = "",
     lastBroken,
@@ -144,13 +145,14 @@ function mount(world) {
     info: () => ({
       online: Boolean(online),
       flight: Boolean(flight),
-      location: flight ? flight.airline.model : transit.active ? "Transit" : el(".street").textContent,
-      canRestart: !transit.active && !races.replay.active && !races.open && !garage?.open && !pose.room,
+      location: boat ? boat.name : flight ? flight.airline.model : transit.active ? "Transit" : el(".street").textContent,
+      canRestart: !boat && !transit.active && !races.replay.active && !races.open && !garage?.open && !pose.room,
     }),
   });
   quickMenu(world, view, {
     ...dialogs,
     online: () => !!online,
+    launch: place.key === "toronto-drive" ? (kind) => launch(kind) : null,
     dismissPanels() {
       clock.close();
       sound.radio.close();
@@ -187,6 +189,12 @@ function mount(world) {
 
     const dt = lastTime ? Math.min(0.05, Math.max(0, (now - lastTime) / 1000)) : 1 / 60;
     lastTime = now;
+    if (boat) {
+      online?.(null, timestamp);
+      boat.draw(dt, clock.update(now), pose, broken);
+      schedule();
+      return;
+    }
     if (transit.underground(dt)) {
       online?.(null, timestamp);
       schedule();
@@ -484,7 +492,7 @@ function mount(world) {
     label(gear, transmission < 0 ? "R" : String(transmission));
     rpm.style.transform = "scaleX(" + Math.min(1, engineRpm / 7400) + ")";
     tach.classList.toggle("redline", engineRpm >= 6500);
-    if (!flight && !transit?.active) sound.update(pose);
+    if (!boat && !flight && !transit?.active) sound.update(pose);
     schedule();
   }
   function setMode(mode) {
@@ -518,7 +526,7 @@ function mount(world) {
     "click",
     () => {
       if (transit?.active) transit.toggleSound();
-      else sound.toggle(flight || pose);
+      else sound.toggle(boat?.pose || flight || pose);
       focus();
     },
     { signal },
@@ -526,6 +534,7 @@ function mount(world) {
   el(".camera").addEventListener(
     "click",
     () => {
+      if (boat) return boat.camera();
       if (!rig || (!flight && pose?.walking)) return;
       const next = { chase: "driver", driver: "cinematic", cinematic: flight ? "window" : "chase", window: "chase" };
       setMode(next[rig.mode] || driveMode);
@@ -558,14 +567,19 @@ function mount(world) {
   world.addEventListener(
     "dblclick",
     (e) => {
-      if (!transit?.active && !e.target.closest("button,a,.time-panel,.car-radio")) setMode(driveMode);
+      if (!boat && !transit?.active && !e.target.closest("button,a,.time-panel,.car-radio")) setMode(driveMode);
     },
     { signal },
   );
   world.addEventListener(
     "keydown",
     (e) => {
+      if (boat) {
+        if (e.code === "KeyQ" && !e.altKey && !e.ctrlKey && !e.metaKey) boat.rearView(true);
+        return boat.key(e);
+      }
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || !ready) return;
+      if (launch && e.code === "KeyU") return launch(e.shiftKey ? "ferry" : "ski");
       if (["KeyM", "KeyR", "KeyV", "KeyB", "KeyO", "KeyK"].includes(e.code)) clock.close();
       if (sound.radio.key(e)) return;
       if (["KeyM", "KeyR", "KeyN", "KeyV", "KeyB", "KeyH"].includes(e.code)) sound.radio.close();
@@ -650,7 +664,7 @@ function mount(world) {
     { signal },
   );
   function releaseGlance() {
-    rig?.rearView(false);
+    (boat || rig)?.rearView(false);
     schedule();
   }
   window.addEventListener(
@@ -664,14 +678,14 @@ function mount(world) {
   // a touch can grant playback at release, after the initial pointerdown.
   world.addEventListener("pointerup", (e) => {
     if (ready && e.pointerType === "touch" && e.target.closest("[data-action]") && !transit.active) {
-      sound.activate(flight || pose);
+      sound.activate(boat?.pose || flight || pose);
     }
   }, { signal });
   world.addEventListener(
     "pointerdown",
     (e) => {
       if (!ready || e.button !== 0) return;
-      if (!transit.active && !e.target.closest(".sound,.car-radio,.game-pause")) sound.activate(flight || pose);
+      if (!transit.active && !e.target.closest(".sound,.car-radio,.game-pause")) sound.activate(boat?.pose || flight || pose);
       if (
         drag ||
         e.target.closest(
@@ -689,7 +703,7 @@ function mount(world) {
     "pointermove",
     (e) => {
       if (e.pointerId !== drag?.id) return;
-      (transit.active ? transit : rig).drag(e.clientX - drag.x, e.clientY - drag.y);
+      (boat || (transit.active ? transit : rig)).drag(e.clientX - drag.x, e.clientY - drag.y);
       drag.x = e.clientX;
       drag.y = e.clientY;
       schedule();
@@ -709,6 +723,7 @@ function mount(world) {
   size.observe(view);
 
   function dispose() {
+    boat?.dispose();
     regional?.dispose();
     roadRig?.dispose();
     places?.dispose();
@@ -813,6 +828,7 @@ function mount(world) {
       return resolveStreet(point);
     }
     const available = () =>
+      !boat &&
       !garage?.open &&
       !transit?.active &&
       !races.closedRoad &&
@@ -820,6 +836,77 @@ function mount(world) {
       !races.open &&
       !pose?.room &&
       !document.querySelector("dialog[open]");
+    if (place.key === "toronto-drive") {
+      let sheet;
+      const canLaunch = () => ready && !signal.aborted && !flight && !pendingArrival && available() &&
+        el(".timing").hidden && el(".event-result").hidden && !status.isConnected;
+      function unload() {
+        sheet.remove();
+        sheet = null;
+      }
+      function leave(ashore) {
+        window.dispatchEvent(new Event("blur"));
+        boat.dispose();
+        boat = null;
+        unload();
+        drag = null;
+        clock.close();
+        setGridHold(false);
+        roadRig.reset();
+        roadRig.setMode(driveMode);
+        sound.update(pose);
+        if (ashore) places.land();
+        renderer.shadowMap.needsUpdate = true;
+        focus();
+        schedule();
+      }
+      launch = async (kind) => {
+        if (sheet || !canLaunch()) return;
+        const notice = document.createElement("div");
+        notice.className = "notice";
+        notice.setAttribute("role", "status");
+        notice.style.top = "35%";
+        notice.style.bottom = "auto";
+        notice.textContent = "Loading Toronto Harbour…";
+        world.append(notice);
+        sheet = document.createElement("link");
+        sheet.rel = "stylesheet";
+        sheet.href = new URL("watercraft.css", import.meta.url).href;
+        const styled = new Promise((resolve, reject) => {
+          sheet.onload = resolve;
+          sheet.onerror = reject;
+          view.append(sheet);
+        });
+        try {
+          const [{ embark }] = await Promise.all([import("./watercraft.js"), styled]);
+          notice.remove();
+          if (!canLaunch()) return unload();
+          boat = embark(kind, {
+            world, view, scene, camera, renderer, district, airfield, lighting, weather, conditions,
+            stream, trees, clock, sound, pause, focus, leave, canLand: !pose.carriageway,
+          });
+          if (map.ariaExpanded === "true") toggleMap(false);
+          clock.close();
+          sound.radio.close();
+          sound.leaveStreet();
+          races.suspend();
+          window.dispatchEvent(new Event("blur"));
+          setGridHold(true);
+          roadRig.park(pose);
+          drag = null;
+          sound.activate(boat.pose);
+          focus();
+          schedule();
+        } catch (error) {
+          if (boat) leave(false);
+          else unload();
+          console.error(error);
+          notice.textContent = "Harbour unavailable. Try again.";
+          world.append(notice);
+          setTimeout(() => notice.remove(), 3000);
+        }
+      };
+    }
     function resetTravel() {
       if (map.ariaExpanded === "true") toggleMap(false);
       clock.close();
@@ -989,20 +1076,20 @@ function mount(world) {
     controllers(world, view, {
       signal,
       focus,
-      read: () => ({ pose, flight }),
+      read: () => ({ pose, flight, boat }),
       updateHints() {
         if (flight) instruments(flight);
       },
       activate() {
         clock.close();
-        if (!transit.active) sound.activate(flight || pose);
+        if (!transit.active) sound.activate(boat?.pose || flight || pose);
       },
       move(dx, dy) {
-        (transit.active ? transit : rig).drag(dx, dy);
+        (boat || (transit.active ? transit : rig)).drag(dx, dy);
         schedule();
       },
       glance(held) {
-        rig.rearView(held);
+        (boat || rig).rearView(held);
         schedule();
       },
     });

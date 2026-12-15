@@ -1,6 +1,10 @@
 // world metres, clockwise from east, as in the driving and flight cameras.
-export const quay = { name: "Jack Layton", x: 154, z: -1350 };
-export const island = { name: "Centre Island", x: 1870, z: -1190 };
+export const quay = { name: "Jack Layton", x: 126, z: -1354, island: false };
+export const island = { name: "Centre Island", x: 1878, z: -1190, island: true };
+const slips = {
+  ski: [{ ...quay, x: 106 }, { ...island, x: 1889 }],
+  ferry: [quay, island],
+};
 export const bearing = (from, to) => Math.atan2(to.x - from.x, from.z - to.z);
 export const distance = (from, to) => Math.hypot(to.x - from.x, to.z - from.z);
 export const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -12,8 +16,11 @@ const hulls = {
   ferry: { top: 11, reverse: 4, thrust: 1.1, brake: 1.6, drag: 0.035, radius: 5.8, keel: [-14.6, -10, -5, 0, 5, 10, 14.6] },
 };
 
-export function departure(kind, from = kind === "ski" ? island : quay) {
-  const to = from === island ? quay : island;
+export function departure(kind, origin = kind === "ski" ? island : quay) {
+  const inbound = origin.island;
+  const [mainland, park] = slips[kind];
+  const from = inbound ? park : mainland;
+  const to = inbound ? mainland : park;
   return {
     kind, from, to, x: from.x, z: from.z, heading: bearing(from, to),
     speed: 0, sway: 0, yaw: 0, steer: 0, throttle: 0, pace: 0,
@@ -70,7 +77,7 @@ function step(p, input, dt, contact) {
   p.contact = Math.max(0, p.contact - dt);
   resolve(hull, p, contact);
   p.pace = Math.min(1, Math.abs(p.speed) / hull.top);
-  if (distance(p, p.to) <= 9 && Math.hypot(p.speed, p.sway) < 3) {
+  if (distance(p, p.to) <= 5 && Math.hypot(p.speed, p.sway) < 3) {
     p.docked = true;
     p.cruise = false;
     p.speed = p.sway = p.yaw = p.steer = p.throttle = p.pace = 0;
@@ -79,7 +86,7 @@ function step(p, input, dt, contact) {
 
 export function advance(p, input, elapsed, contact) {
   p.time += elapsed;
-  if (input.y || input.brake) p.cruise = false;
+  if (input.y < 0 || input.brake) p.cruise = false;
   // even at full throttle a step travels less than a third of the bow radius.
   const steps = Math.ceil(elapsed * 120);
   for (let i = 0; i < steps && !p.docked; i++) step(p, input, elapsed / steps, contact);

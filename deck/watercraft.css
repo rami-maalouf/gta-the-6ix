@@ -1,0 +1,277 @@
+[data-testid="world"][data-watercraft] {
+  & > :is(button, [data-testid="dashboard"]),
+  & .road-view > :is(.quick-menu, .places, .atlas, .racing, .city-series, .road-help, .tach, .notice,
+    .transit, .car-radio, .vehicle-choice, .events, .guide, .timing),
+  & .road-view .tools :is(.connect-pad, .look),
+  & .helm [hidden] {
+    display: none !important;
+  }
+  & .road-view .tools {
+    right: var(--hud-right);
+  }
+  & .road-view .tools .camera {
+    display: flex !important;
+  }
+  & .helm {
+    position: absolute;
+    inset: 0;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  &[data-clean] .helm {
+    visibility: hidden;
+  }
+  & .helm > * {
+    position: absolute;
+  }
+  & .helm button {
+    height: 44px;
+    border-radius: 14px;
+    font-weight: 600;
+    pointer-events: auto;
+  }
+  & .helm-actions {
+    display: flex;
+    gap: 6px;
+    top: var(--hud-top);
+    left: var(--hud-left);
+  }
+  & .helm-actions svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+    width: 18px;
+    height: 18px;
+  }
+  & .helm-actions .relaunch-boat {
+    width: 44px;
+    padding: 0 !important;
+  }
+  & :is(.harbour-chart, .boat-pace, .pilotage, .helm-guide, .berth) {
+    background: var(--glass);
+    box-shadow: var(--rim);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  & :is(.pilotage, .helm-guide, .berth) {
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  & .pilotage {
+    top: var(--hud-top);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 18px 9px 13px;
+    line-height: 1.25;
+  }
+  & .pilotage svg {
+    width: 34px;
+    height: 34px;
+    fill: #89fcdc;
+  }
+  & .pilotage strong {
+    display: block;
+    font-size: 16px;
+  }
+  & .pilotage small {
+    color: #c8deea;
+    font-size: 13px;
+  }
+  & .boat-pace {
+    bottom: 32px;
+    right: var(--hud-right);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 13px;
+    color: #bcd8e2;
+    padding: 5px 5px 5px 16px;
+  }
+  & .boat-pace b {
+    color: white;
+    font-size: 28px;
+    font-weight: 600;
+  }
+  & .helm .cruise {
+    background: #294558 !important;
+    border-radius: 12px;
+  }
+  & .helm :is(.disembark, .cruise[aria-pressed="true"]) {
+    color: #082635;
+    background: #86f5d8 !important;
+  }
+  & .harbour-chart {
+    width: 186px;
+    bottom: 28px;
+    left: var(--hud-left);
+    border: 1px solid #c2dafa88;
+  }
+  & .harbour-chart canvas {
+    height: auto;
+  }
+  & .helm-guide {
+    bottom: 36px;
+    font-size: 13px;
+    padding: 12px 18px;
+  }
+  & .helm-guide b {
+    color: #88f8dd;
+    margin: 0 3px 0 14px;
+  }
+  & .helm-guide b:first-child {
+    margin-left: 0;
+  }
+  & .berth {
+    bottom: max(32px, 9%);
+    padding: 16px;
+    text-align: center;
+    font-size: 17px;
+  }
+  & .berth div {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  & .road-view[data-camera="helm"] .helm-guide,
+  & .helm[data-docked] :is(.boat-pace,.boat-stick,.boat-stop,.helm-guide) {
+    display: none !important;
+  }
+}
+@media not (pointer: coarse) {
+  [data-watercraft] .helm :is(.boat-stop,.boat-stick) {
+    display: none !important;
+  }
+}
+@media (max-width: 1110px) {
+  [data-watercraft] .helm .harbour-chart {
+    width: 136px;
+  }
+}
+@media (max-width: 920px), (pointer: coarse) {
+  [data-watercraft] .helm .helm-guide {
+    display: none;
+  }
+}
+@media (max-width: 650px) {
+  [data-testid="world"][data-watercraft] {
+    & .helm .pilotage {
+      top: calc(var(--hud-top) + 54px);
+      gap: 8px;
+      padding: 7px 13px;
+    }
+    & .pilotage svg {
+      width: 26px;
+      height: 26px;
+    }
+    & .helm .ashore {
+      padding: 0 10px !important;
+      gap: 4px;
+    }
+    & .helm .harbour-chart {
+      width: 108px;
+    }
+    & .helm[data-docked] .harbour-chart {
+      display: none;
+    }
+  }
+}
+@media (max-width: 336px) {
+  [data-testid="world"][data-watercraft] .helm .ashore svg {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  [data-testid="world"][data-watercraft] {
+    --bottom: max(26px, env(safe-area-inset-bottom));
+    & .helm .boat-pace {
+      bottom: calc(var(--bottom) + 134px);
+      gap: 8px;
+      padding-left: 12px;
+    }
+    & .helm .cruise {
+      padding: 0 12px !important;
+    }
+    & .boat-pace b {
+      font-size: 23px;
+    }
+    & .helm .harbour-chart {
+      bottom: calc(var(--bottom) + 90px);
+    }
+    & .helm .boat-stick {
+      width: 118px;
+      height: 118px;
+      bottom: var(--bottom);
+      right: max(18px, var(--hud-right));
+      background: #0b1726a8 !important;
+      border: 1px solid #ffffff4a;
+      border-radius: 50%;
+    }
+    & .boat-stick span {
+      display: grid;
+      place-items: center;
+      background: #76e3d94d;
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      border: 1px solid #8ef9e791;
+    }
+    & .boat-stick::before, & .boat-stick::after {
+      position: absolute;
+      content: "";
+      width: 8px;
+      height: 8px;
+      border: solid #cefff4;
+      border-width: 2px 2px 0 0;
+      transform: rotate(-45deg);
+      top: 13px;
+    }
+    & .boat-stick::after {
+      transform: rotate(135deg);
+      top: auto;
+      bottom: 13px;
+    }
+    & .helm .boat-stop {
+      bottom: calc(var(--bottom) + 10px);
+      left: max(18px, var(--hud-left));
+      width: 88px;
+      height: 54px;
+      border-radius: 27px;
+    }
+  }
+}
+@media (pointer: coarse) and (max-width: 380px) and (orientation: portrait) {
+  [data-testid="world"][data-watercraft] {
+    & .helm .boat-pace {
+      flex-direction: column;
+      padding: 4px;
+      gap: 2px;
+      bottom: calc(var(--bottom) + 128px);
+    }
+    & .helm .boat-pace b {
+      font-size: 18px;
+    }
+    & .helm .harbour-chart {
+      width: 92px;
+    }
+  }
+}
+@media (max-height: 450px) {
+  [data-testid="world"][data-watercraft] {
+    & .helm .harbour-chart {
+      width: 110px;
+    }
+    & .helm .pilotage {
+      padding: 6px 10px;
+    }
+    & .helm .pilotage strong {
+      font-size: 14px;
+    }
+    & .helm .berth {
+      bottom: 24px;
+    }
+  }
+}

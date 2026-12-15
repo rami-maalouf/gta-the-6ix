@@ -10,6 +10,20 @@ function run(p, seconds, x = 0, y = 0, brake = false, wall = open, fps = 60) {
 }
 
 for (const kind of ["ski", "ferry"]) {
+  test(kind + " holds cruise through a manual turn and cuts power on reverse", () => {
+    const p = departure(kind);
+    p.cruise = true;
+    const heading = p.heading;
+    run(p, 2, 0.6, 1);
+    expect(p.heading).toBeGreaterThan(heading);
+    const speed = p.speed;
+    run(p, 1);
+    expect(p.cruise).toBe(true);
+    expect(p.speed).toBeGreaterThan(speed);
+    run(p, 1, 0, -1);
+    expect(p.cruise).toBe(false);
+  });
+
   test(kind + " can make both crossings under power, brake and tie up", () => {
     for (const from of [quay, island]) {
       const p = departure(kind, from);
