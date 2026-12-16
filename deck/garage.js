@@ -1,3 +1,4 @@
+import { ventureCredits } from "./venture-reward.js";
 import { selectVehicle } from "./drive-controls.js";
 import { place } from "./location.js";
 import { vehicles, finishes, isPaint } from "./vehicle-options.js";
@@ -9,7 +10,8 @@ export function createGarage(view, { signal, focus, schedule, clock, races, setM
     previous,
     owned = false;
   const price = 3000;
-  const credits = () => Math.max(0, races.state.profile.stars() * 1000 - (owned ? price : 0));
+  const credits = () =>
+    Math.max(0, races.state.profile.stars() * 1000 + ventureCredits() - (owned ? price : 0));
   const paint = Object.fromEntries(vehicles.map(([id, , , , color]) => [id, color]));
   let useRoomPaint = true;
   try {
@@ -64,7 +66,10 @@ export function createGarage(view, { signal, focus, schedule, clock, races, setM
       : offer.disabled
         ? "3,000 CR"
         : "Buy · 3,000 CR";
-    el(".cr-label").textContent = credits().toLocaleString("en-CA") + " CR   /   1,000 per city star";
+    el(".cr-label").textContent =
+      credits().toLocaleString("en-CA") +
+      " CR   /   1,000 per city star" +
+      (ventureCredits() ? "   /   Compute Rush won" : "");
     for (const b of panel.querySelectorAll("[data-car]")) {
       b.setAttribute("aria-pressed", String(b.dataset.car === vehicle));
       b.style.setProperty("--paint", paint[b.dataset.car]);

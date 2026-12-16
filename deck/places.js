@@ -100,9 +100,10 @@ export function createPlaces(view, scene, camera, cars, controls) {
     <button type="button" class="place-back"><kbd>Esc</kbd> Street</button>
     <button type="button" class="place-go"><kbd>J</kbd><span></span></button>
     <button type="button" class="place-park">P1</button>
-    <span class="place-title"></span>`;
+    <span class="place-title"></span>
+    <button type="button" class="place-office" hidden>2 St Clair W · Georgian</button>`;
   view.append(css, dock);
-  const [back, go, park, title] = dock.children;
+  const [back, go, park, title, office] = dock.children;
   const label = go.querySelector("span");
   const layers = new Map();
   let current = "",
@@ -121,6 +122,7 @@ export function createPlaces(view, scene, camera, cars, controls) {
     title.textContent = names[current] || "";
     back.hidden = !current || (current === "garage" && action !== "lobby");
     back.lastChild.textContent = current === "island" ? " Return ferry" : " Street";
+    office.hidden = !!site || current !== "lobby";
     park.hidden = current !== "lobby";
     go.hidden = !note;
     go.disabled = !action;
@@ -138,6 +140,7 @@ export function createPlaces(view, scene, camera, cars, controls) {
   }
   back.onclick = () => visit("street");
   go.onclick = () => visit(next);
+  office.onclick = () => import("./georgian.js").then(m => m.visitGeorgian(signal));
   park.onclick = () => visit("garage");
   window.addEventListener(
     "keydown",

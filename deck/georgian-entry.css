@@ -1,0 +1,286 @@
+.georgian-tour:has(.georgian-sources[open]) > :not(canvas, .georgian-sources) {
+  visibility: hidden;
+}
+dialog.georgian-sources {
+  position: fixed;
+  inset: auto max(16px, 3vw, env(safe-area-inset-right)) max(16px, 4dvh, env(safe-area-inset-bottom)) auto;
+  box-sizing: border-box;
+  width: min(420px, 46vw);
+  max-width: none;
+  max-height: 90dvh;
+  overflow: hidden;
+  margin: 0;
+  padding: 22px 22px 10px;
+  border: 0;
+  border-radius: 22px;
+  background: white;
+  color: #101937;
+  color-scheme: light;
+  font:
+    500 15px/1.45 system-ui,
+    sans-serif;
+  box-shadow:
+    0 18px 55px #06113040,
+    0 3px 8px #06113016;
+  overscroll-behavior: contain;
+  user-select: text;
+
+  &[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  & .sources-body {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin-inline: -5px;
+    padding: 8px 5px 0;
+    scrollbar-width: thin;
+    font-size: 14px;
+    & h3 {
+      font: 700 16px system-ui;
+      margin: 14px 0 4px;
+    }
+    & p {
+      margin: 6px 0 12px;
+      text-wrap: pretty;
+    }
+    & div {
+      display: flex;
+      gap: 0 14px;
+      flex-wrap: wrap;
+    }
+  }
+  &::backdrop {
+    background: linear-gradient(115deg, #1019370a, #10193754);
+  }
+  & h2 {
+    margin: 0 34px 0 0;
+    font-size: 25px;
+    line-height: 1.15;
+    letter-spacing: -0.035em;
+  }
+  & .sources-close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    border-radius: 12px;
+    color: inherit;
+    touch-action: manipulation;
+    background: transparent;
+    font: 400 26px/1 system-ui;
+  }
+  & button:is(:focus-visible, :hover) {
+    background: #e0e7ff;
+    color: #101937;
+  }
+  & :focus-visible {
+    outline: 2px solid #101937;
+    outline-offset: 2px;
+  }
+  & a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    color: #2746da;
+    font-size: 14px;
+    font-weight: 650;
+    text-underline-offset: 3px;
+  }
+  @media (max-width: 730px) and (orientation: portrait) {
+    inset: auto 0 max(10px, env(safe-area-inset-bottom));
+    margin-inline: auto;
+    width: min(420px, calc(100vw - 20px));
+    max-height: min(62dvh, 510px);
+  }
+  @media (max-height: 620px), (max-width: 430px) {
+    padding: 14px 14px 4px;
+    font-size: 14px;
+    & h2 {
+      font-size: 21px;
+    }
+  }
+  @media (max-height: 440px) and (orientation: landscape) {
+    inset: auto 10px 8px auto;
+    max-height: calc(100dvh - 16px);
+    width: min(446px, 55vw);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &[open] {
+      animation: sources-enter 170ms ease-out;
+    }
+    & button {
+      transition:
+        background-color 120ms ease-out,
+        color 120ms ease-out;
+    }
+    & button:active {
+      transform: scale(0.985);
+    }
+  }
+}
+@keyframes sources-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.georgian-tour header .office-sources {
+  display: block;
+  margin-top: 7px;
+  min-height: 36px;
+  font-size: 12px;
+  padding: 0 13px;
+}
+.georgian-tour:has(.georgian-entry[open]) > :not(canvas, .georgian-entry) {
+  visibility: hidden;
+}
+dialog.georgian-entry {
+  box-sizing: border-box;
+  width: min(536px, calc(100vw - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 36px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: white;
+  color: #101937;
+  color-scheme: light;
+  font: 450 16px/1.5 system-ui, sans-serif;
+  user-select: text;
+  box-shadow: 0 24px 90px #07163450;
+  overflow: hidden;
+
+  &[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  &::backdrop {
+    background: #07163466;
+    backdrop-filter: blur(5px);
+  }
+  & .entry-copy:focus-visible {
+    outline: 2px solid #ced8ff;
+    outline-offset: -3px;
+  }
+  & .entry-copy {
+    padding: 26px 28px 20px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  & h2 {
+    margin: 0;
+    font-size: 26px;
+    letter-spacing: -0.035em;
+    line-height: 1.2;
+  }
+  & p {
+    margin: 12px 0 0;
+    text-wrap: pretty;
+  }
+  & #entry-note {
+    color: #213fae;
+    font-weight: 600;
+  }
+  & .office-disclaimer {
+    margin-top: 18px;
+    border-top: 1px solid #dce2f1;
+    padding-top: 16px;
+  }
+  & .entry-read {
+    flex: none;
+    padding: 0 28px;
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: #405073;
+  }
+  & progress {
+    display: block;
+    width: 100%;
+    height: 5px;
+    margin: 0 0 8px;
+    border: 0;
+    border-radius: 5px;
+    overflow: hidden;
+    background: #e5eafa;
+    accent-color: #2746da;
+  }
+  & progress::-webkit-progress-bar { background: #e5eafa; }
+  & progress::-webkit-progress-value { background: #2746da; }
+  & progress::-moz-progress-bar { background: #2746da; }
+  & .entry-actions {
+    display: flex;
+    flex: none;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 24px 18px;
+    gap: 8px;
+  }
+  & button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 0 14px;
+    min-height: 45px;
+    font: 650 15px system-ui;
+    touch-action: manipulation;
+    border-radius: 12px;
+    border: none;
+    background: transparent;
+    color: #394564;
+  }
+  & button:is(:hover, :focus-visible) {
+    background: #edf1ff;
+    color: #1933b0;
+  }
+  & .entry-continue {
+    color: white;
+    background: #2746da;
+    gap: 8px;
+  }
+  & .entry-continue:disabled {
+    background: #e2e9fa;
+    color: #415583;
+    cursor: not-allowed;
+  }
+  & .entry-continue:enabled svg,
+  & .entry-continue:disabled kbd { display: none; }
+  & .entry-continue:enabled:is(:hover, :focus-visible) {
+    background: #1835bd;
+    color: white;
+  }
+  & :focus-visible {
+    outline: 2px solid #101937;
+    outline-offset: 2px;
+  }
+  & kbd {
+    font: 650 13px/22px system-ui;
+    min-width: 22px;
+    border: 1px solid #ffffff88;
+    border-radius: 6px;
+  }
+  @media (max-width: 480px), (max-height: 530px) {
+    font-size: 15px;
+    & .entry-copy { padding: 18px; }
+    & .entry-read { padding: 6px 18px 0; font-size: 12px; }
+    & h2 { font-size: 22px; }
+    & .entry-actions { padding: 10px; }
+    & button { padding: 0 12px; font-size: 14px; }
+  }
+  @media (pointer: coarse), (max-width: 360px) {
+    & kbd { display: none; }
+  }
+  @media (max-width: 360px) {
+    & button { padding: 0 8px; font-size: 13px; }
+  }
+}

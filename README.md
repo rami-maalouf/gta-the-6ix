@@ -394,3 +394,30 @@ Airport layouts, regional scenery, roads, building footprints, height data and t
 The Vector GT and Vector R adapt [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, based on Unity Fan’s CC0 Concept Car 004. The model is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [source license](https://github.com/KhronosGroup/glTF-Sample-Assets/blob/main/Models/CarConcept/LICENSE.md) excludes logos and associated trademarks. We removed the branded textures, changed the finish, lights and plates, rigged the wheels and added a track variant. See [vehicle credits](deck/vehicle-credits.txt) in the garage.
 
 The [sedan](https://mint.gg/free-3d-models/realistic-modern-car) and [crossover](https://mint.gg/free-3d-models/red-crossover-suv) models are CC0 from Mint. The local Three.js bundle includes the GLTF and HDR loaders and is distributed under the [MIT license](deck/three-license.txt).
+
+### Visit Georgian at 2 St Clair Avenue West
+
+**Independent fan project.** The office and games have no affiliation with or endorsement from Georgian, its portfolio companies, Madalin Mihailescu or David Tingle.
+
+At the glass entrance, read the disclaimer and scroll to the end if needed. After four visible seconds, choose **I acknowledge** or press **E** or **Enter** to continue. Press **Esc** to step back outside. **Fan project · Sources** reopens the notice and reference links throughout your visit.
+
+> Nothing presented here should be constituted as investment, legal or regulatory advice. The statements and representations made here don’t necessarily reflect the views of Georgian. Any discussion of portfolio companies or customers is for illustration purposes only and may not be reflective of Georgian’s investment strategy or the performance of any Georgian portfolio company or fund.
+
+Press **B**, choose **Subway**, then **St Clair · Georgian**. You can also stop at the Toronto spawn, press **E** to get out, press **J** to enter the Bremner lobby and choose **2 St Clair W · Georgian**. Both routes open a separate, walkable Midtown scene. The original downtown road and train networks end before St Clair.
+
+Walk through the glass entrance to the lift. Use **WASD** to walk, drag or use the arrows to look, and press **E** or tap the prompt to interact. Check in at reception on 14. Head left past the spiral stairs and enter the glass meeting room to play **Compute Rush**. Take the spiral stairs to 15. **Esc** closes an activity or returns you to the lobby or subway.
+
+- **Table tennis** · Follow the windows to the yellow chairs, then turn right just before the tables. Press **E** beside the table at the floral mural to play a fictional match against [Madalin Mihailescu](https://georgian.io/team/madalin-mihailescu). You can serve during the introduction to skip the camera movement. Move the paddle with the mouse, **A/D**, **← →** or a drag. Line it up for a return. Use **Space** or tap to serve or time a smash. Service changes every two points. First to five wins.
+- **Pool** · On 15, continue past the bench divider to the second table. Press **E** to play a fictional match against a 3D version of [David Tingle](https://georgian.io/team/david-tingle). You break, then take turns. Drag or use **← →** to aim, set the power and press **E** or **Space** to shoot. Every numbered ball is worth one point. Sink the cue ball and the other player gets the points from that shot. First to eight wins. **Stand up** pauses the match and **Re-rack** starts over.
+- **Portfolio wall** · Follow the aisle beside the stairs to the directory. Choose Recent, Active, Exits or All, then select a company to enlarge its logo.
+
+Look south from the windows by the Fiix sign on 14 or the café on 15 to spot the CN Tower.
+
+**Compute Rush** gives you $45M and 10 compute clusters. Reach 100% AGI, close at least one profitable startup investment and stay solvent through the winning quarter. You have 12 quarters. Use **Show math** (M) to see how your allocations affect the price, costs, growth and exit proceeds before committing. Press **Ctrl+Enter** or **⌘+Enter** to run a quarter.
+
+- Allocate clusters to paid inference contracts, research that improves future efficiency, or training that grows AGI progress. Serving more buyers reduces the clearing price on every contract. Meeting demand helps attract repeat business and high prices attract more rival capacity.
+- Hardware orders take two quarters to arrive. Check your cash forecast before buying. Even idle clusters cost money.
+- Decide whether to fund a startup. Factor in its perk, dilution, failure risk and planned exit. Forecasts exclude exit proceeds.
+- Your first win adds **3,000 CR** to the local garage balance. Return to the street, stop the car and press **V** to buy the Vector R. Replays never pay twice. The fictional fund balance has no cash value.
+
+The reconstruction draws on [Georgian’s address](https://georgian.io/contact), [office photos](https://georgian.io/careers), [meeting room photos](https://georgian.io/transferred-learnings), [Linebox Studio’s interiors](https://www.linebox.ca/work/georgian-partners) and [the building entrance](https://urbanretailtoronto.com/code/wp-content/uploads/2026/07/2-St.-Clair-Avenue-West-Brochure.pdf). Two private walkthroughs informed the order of the rooms, furniture and finishes. Dimensions and floor connections are approximate. Compute Rush is an original game with fictional firms and market events. No source photos are bundled. See the [office and player references](scene/georgian-sources.md) and the [portfolio art credits](scene/georgian-portfolio.md) for the 88 companies in this snapshot.

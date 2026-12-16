@@ -110,6 +110,11 @@ export function cityTransit(view, scene, renderer, cars, district, assets, contr
     }
   }
   function choose() {
+    if (mode === "metro" && select.value === "St Clair") {
+      select.value = subway.station;
+      import("./georgian.js").then(m => m.visitGeorgian(signal, "Subway"));
+      return;
+    }
     if (mode === "tram") {
       selected = +select.value;
       rail.board(selected);
@@ -141,6 +146,8 @@ export function cityTransit(view, scene, renderer, cars, district, assets, contr
       select.value = String(selected);
     } else {
       subway.stations.forEach((name) => select.add(new Option(name, name)));
+      // Beyond the downtown rail geometry. Start the visit on the sidewalk.
+      select.add(new Option("St Clair · Georgian", "St Clair"));
       select.value = station;
     }
     sound.activate(silent());

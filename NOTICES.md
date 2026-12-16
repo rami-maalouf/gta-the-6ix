@@ -48,3 +48,7 @@ The three clips under `deck/ambience` use excerpts from these Toronto field reco
 - [Archivo](launch/public/fonts/archivo-license.txt), [Mr Dafoe](launch/public/fonts/mr-dafoe-license.txt), [Anton](launch/concepts/anton-license.txt), [Fredoka](hosting/ocs/public/fonts/fredoka-license.txt) and [Nunito](hosting/ocs/public/fonts/nunito-license.txt) carry their respective SIL Open Font License notices.
 - The [launch artwork and film credits](launch/README.md#map-and-film) describe how the illustrations, game footage and effects were made. The MIT license does not cover the project's standalone artwork, audio, videos, wordmark or branding. For permission to reuse those materials beyond existing rights, [contact Rami Maalouf](https://www.linkedin.com/in/rami-m).
 - Names, logos, crests and trademarks belong to their respective owners. This independent game is not affiliated with or endorsed by the public agencies, transit operators or other brands depicted.
+
+## Georgian office
+
+The office is an unofficial fan reconstruction. This independent game has no affiliation with or endorsement from Georgian, its portfolio companies or Madalin Mihailescu. The table tennis match is fictional. See the [office and player references](scene/georgian-sources.md) and [portfolio artwork credits](scene/georgian-portfolio.md). Third-party marks remain the property of their respective owners and are excluded from the game’s MIT grant.

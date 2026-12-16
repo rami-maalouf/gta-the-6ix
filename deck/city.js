@@ -176,6 +176,12 @@ function mount(world) {
   function draw(timestamp) {
     frame = 0;
     if (!pose || !ready || pausedAt !== null) return;
+    // A St Clair visit owns a separate camera. Resume the city on return.
+    const visit = document.querySelector("dialog.georgian-tour[open]");
+    if (visit) {
+      visit.addEventListener("close", schedule, { once: true, signal });
+      return;
+    }
     const now = gameTime(timestamp);
     // cached assets can finish before exact publishes its initial pose. the
     // first frame with both is the first safe time to send a journey command.
