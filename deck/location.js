@@ -73,6 +73,10 @@ const sights = [
     road: { x: 244.95, z: -241.3 }, walk: [344, -287], facade: [367, -297], pitch: -0.06,
   },
   { id: "bitondos", title: pizzeria.title, subtitle: "Pizzeria · Little Italy", road: pizzeria, facade: pizzeria.facade },
+  {
+    id: "sumaq", title: "Sumaq", subtitle: "Restaurant · Queen St W",
+    road: { x: -902.9, z: 352 }, facade: [-914.23, 355.32], pitch: 0.13,
+  },
   { id: "yonge", title: "Yonge & Dundas", label: "Eaton Centre", subtitle: "Eaton Centre · Yonge St", road: { x: -1696.07, z: -872.22 } },
   {
     id: "city-hall", title: "Nathan Phillips Square", label: "City Hall", subtitle: "Toronto sign · Queen St W",
